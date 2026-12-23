@@ -1,0 +1,32 @@
+# What each recording is for:   name = file
+# Only needed for files that are not named after a monster or an effect already
+# (rat.wav, door.wav, ...). One file can be used for several things.
+#
+# The build makes all recordings equally loud. A volume after the file makes one
+# quieter:   name = file, 30%
+#
+# Effects:
+#   switch       a lever is pulled
+#   gate         a gate goes up or down (after the switch's sound)
+#   locked       a locked door, without the key
+#   unlock       the key turns, in a door or a chest
+#   door         a door opens or closes (after unlock)
+#   lockedchest  a locked chest, without the key
+#   openchest    a chest opens (after unlock)
+#   tele         the teleporter
+#   click        a pressure plate; putting on a weapon or armour
+#   drop         an item is put down        pick   one is picked up
+#   step         a step                     bump   walking into a wall; a failed spell
+#   swing        a hero's blow              hit    it hits
+#   hurt         a monster hits             die    a hero or monster dies; a fall
+#   spell        a spell; a new level; a life scroll
+#   fountain     drinking                   shrine healing at a shrine
+# and the monsters: rat, slime, ...
+
+switch      = stone-lever-pull_1.wav
+gate        = chain-mechanism-rattle.wav
+unlock      = door-unlock.wav
+locked      = locked-chest-rattle.wav
+lockedchest = locked-chest-rattle.wav
+openchest   = chest-open-cute.wav
+step        = step.wav, 25%

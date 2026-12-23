@@ -1,0 +1,121 @@
+# DarkDelve 64 monster. The build turns this file into the disk file
+# DDMOND (the picture) and a line of the monster tables (the rest).
+#
+# name     up to 10 letters, shown in messages
+# letter   the map letter for hand-made levels in tools/build_data.py
+# colour   C64 colour 0-15 for the 'c' pixels
+# hp, attack, defence, xp   0-255
+# speed    frames between moves: smaller is faster (rat 35, slime 70)
+# sound    the attack sound: wave (triangle, saw, pulse or noise), pitch 1-255,
+#          sweep per frame (- falls, + rises), length in frames (50 a second);
+#          optionally attack and decay 0-15. Without it the swing and hurt
+#          sounds play.
+#
+# picture: 21 rows of 24 pixels. Each pixel is a C64 multicolour pixel (two
+# screen dots wide); up close the picture is drawn twice as tall.
+#   .  see-through      k  black      c  the monster's colour      w  white
+# Leave empty rows at the top for short monsters: row 21 stands on the floor.
+# mid: and far: (optional, after the picture) 21 rows of 12 pixels for the
+# middle and far views; without them they are made from the picture.
+
+name:    SPIDER
+letter:  p
+colour:  4
+hp:      30
+attack:  6
+defence: 10
+speed:   30
+xp:      15
+sound:   noise 138 -128 43 0 10
+
+picture:
+........................
+........................
+........................
+........................
+.......kkk....kkk.......
+.....kkkckkkkkkckkk.....
+..kkkkkkcckcckcckkkkkk..
+..kkkkcccccccccccckkkk..
+.kk.kkcccckcckcccckk.kk.
+...kkcckkcccccckkcckk...
+..kkcckccckcckccckcckk..
+..kckkkcccccccccckkkck..
+.kkck.kckccckcckck.kckk.
+.kckkkkckkckkckkckkkkck.
+.kk..kckkkkkkkkkkck..kk.
+.kk..kck.kkk.kk.kck..kk.
+.kk..kck........kck..kk.
+.k...kck........kck...k.
+kk....k..........k....kk
+.....kk..........kk.....
+....kk............kk....
+
+mid:
+............
+............
+............
+............
+....k..k....
+....k..k....
+.kkkckkckkk.
+k.kkckkckk.k
+..kcccccck..
+.kckcccckck.
+.kckckkckck.
+.kkkkcckkkk.
+.kkkcccckkk.
+.k.ckkkkc.k.
+.k.ckkkkc.k.
+.k.c....c.k.
+.k.c....c.k.
+k..k....k..k
+..k......k..
+..k......k..
+.k........k.
+
+far:
+............
+............
+............
+............
+............
+............
+............
+............
+............
+............
+....kk.kk...
+...kkckckk..
+...kccccck..
+...kkccckk..
+...kcckcck..
+..kccccccck.
+..kkckckckk.
+..kkkkkkkkk.
+..kkk...kkk.
+..k.k...k.k.
+....k...k...
+
+attack:
+........................
+.kk......kkkkk.......kk.
+k.kck...kccccck...kkkc.k
+...cckkkckccckckkkccck..
+....ccccccccccckccc.....
+.....kkcckccckccck......
+.....kkkccccccckkkk.....
+...kkkccckccckcccckkk...
+..k.kkkkcccccccccckk.k..
+.k.kkcckkccccckkccckk.k.
+..kkckkkcckckcckckcckk..
+..kckk.kkck.kcck..kkck..
+.kkckk.kkk...kkk...kckk.
+.kckk..kk.....kk...kkck.
+.kk.....k.....k......kk.
+.kk..................kk.
+.kk..................kk.
+.k....................k.
+kk....................kk
+........................
+........................

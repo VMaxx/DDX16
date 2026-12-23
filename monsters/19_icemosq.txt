@@ -1,0 +1,98 @@
+# DarkDelve 64 monster. The build turns this file into the disk file
+# DDMONQ (the picture) and a line of the monster tables (the rest).
+#
+# name     up to 10 letters, shown in messages
+# letter   the map letter for hand-made levels in tools/build_data.py
+# colour   C64 colour 0-15 for the 'c' pixels
+# hp, attack, defence, xp   0-255
+# speed    frames between moves: smaller is faster (rat 35, slime 70)
+# sound    the attack sound: wave (triangle, saw, pulse or noise), pitch 1-255,
+#          sweep per frame (- falls, + rises), length in frames (50 a second);
+#          optionally attack and decay 0-15. Without it the swing and hurt
+#          sounds play.
+#
+# picture: 21 rows of 24 pixels. Each pixel is a C64 multicolour pixel (two
+# screen dots wide); up close the picture is drawn twice as tall.
+#   .  see-through      k  black      c  the monster's colour      w  white
+# Leave empty rows at the top for short monsters: row 21 stands on the floor.
+# mid: and far: (optional, after the picture) 21 rows of 12 pixels for the
+# middle and far views; without them they are made from the picture.
+
+name:    ICEMOSQ
+letter:  m
+colour:  3
+hp:      55
+attack:  12
+defence: 20
+speed:   27
+xp:      45
+sound:   saw 142 -6 14 5 8
+
+picture:
+....kkk..............kk.
+...kwcwk...........kkwck
+...kwcwwk........kkwwcwk
+....kcccc......kwccwwck.
+.....kccck.....wccccck..
+......kccc....kccwwww...
+.......kcckk.kwcccckk...
+........kkcckwccckk.....
+.....kkkccckckkkk.......
+....kwcckccckcccckk.....
+...kwckkccccccccccwk....
+...kckwccccckckckccck...
+...kckccckckkkkkccccw...
+...kckkk.kckck.ckcckck..
+...ck...k.c.kckkckkcck..
+..kk...k.ck..ckkc..kkk..
+.kc...k..k...ck.c.......
+.ck...k......ck.c.......
+kk.....k.....c...k......
+........kk....c....kk...
+..........k...k.........
+
+mid:
+..k.......k.
+.kck.....kwk
+.kcw....kwck
+..cc...kcwc.
+..kck..wcck.
+...cc..cww..
+...kckkcck..
+....kcwck...
+..kkckkk....
+..wccccck...
+.kckccccck..
+.kkccccccc..
+.kkckkkkcc..
+.kkkkkkcckk.
+.c..k.ckkck.
+.k.kc.ck.kk.
+k...k.c.....
+c...k.ck....
+k..k..k.k...
+....k....k..
+............
+
+attack:
+......kk............kkk.
+.....kwwc..........kwwwk
+.....kcwwc.......kkwccck
+......wcwc......kwwcccc.
+.....ckwcwc....kwccwwck.
+......ckwcc...kwcwwcck..
+.......ckcw...kcwccckcc.
+.........kckkkwccckkcwc.
+.....cc...kckwckkkcccc..
+....c.kkkkccckkccck.....
+...c..kwcckcccckccwk....
+..c..kwcckckcckckccwk...
+.c...kccwkckkkkkckcck...
+.....kckkck.ckckkckkwk..
+.....cccck..c.kckckcck..
+.w.ccwckk..c...c.kckck..
+.w.cwc....c...c...ckk...
+..cwcc...c....c....c....
+..wc.....c...c.....c....
+.wc.ww......c.......c...
+w.......................

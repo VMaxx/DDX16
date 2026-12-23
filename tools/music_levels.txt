@@ -1,0 +1,17 @@
+# dB of each instrument at full volume (music_levels.py)
+104        -14.0
+105        -25.0
+3          -21.7
+46         -23.8
+47         -10.6
+53         -13.4
+choir      -16.0
+strings    -23.7
+strings2   -21.6
+57         -14.2
+58          -6.8
+60         -11.7
+70         -17.0
+71         -17.5
+75         -20.5
+drums      -16.4
