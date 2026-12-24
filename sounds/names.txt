@@ -21,7 +21,13 @@
 #   hurt         a monster hits             die    a hero or monster dies; a fall
 #   spell        a spell; a new level; a life scroll
 #   fountain     drinking                   shrine healing at a shrine
+#   arrow        an arrow trap              gas    a poison trap
 # and the monsters: rat, slime, ...
+#
+# A monster's death is its name with _death: rat_death, slime_death, ...
+# Without one it plays its attack sound slower and fading, which takes no room.
+# Several can share a file, which is then stored only once:
+#   rat_death, bat_death = squeal.wav
 
 switch      = stone-lever-pull_1.wav
 gate        = chain-mechanism-rattle.wav
