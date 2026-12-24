@@ -1080,6 +1080,51 @@ def skullkey():
     return key(BONE, True)
 
 
+def dragonkey():
+    red = Mat((196, 40, 44), spec=.5, gloss=10, rough=.1)
+    dark = Mat((92, 24, 52), spec=.3, rough=.1)
+    f = Figure()
+    f.limb([(-6, 7, 0), (22, 7, 0)], 1.9, red)
+    for x in (13, 19.4):
+        f.flat([(x - 1.9, 7, .6), (x + 1.9, 7, .6), (x + 1.9, .2, .6), (x - 1.9, .2, .6)], red, 1)
+    f.part()                                                # a dragon's head, looking left
+    f.limb([(-9, 13, -1), (-4, 18, -1), (2, 20.5, -1)], [2, 1.4, .5], GOLD)
+    f.limb([(-6, 10, -1), (-1, 13, -1), (4, 13.6, -1)], [1.8, 1.2, .5], GOLD)
+    f.ball((-10, 9.6, 0), (6, 5.4, 5), red)
+    f.limb([(-13, 9.4, 1), (-21, 8, 1)], [3.6, 2.6], red)
+    f.limb([(-12, 5, 1), (-19, 3.4, 1)], [2.2, 1.3], dark)
+    f.ball((-22, 9.8, 2.6), .9, dark)
+    f.ball((-12.6, 11.4, 5), 1.5, glow(255, 220, 60))
+    return f
+
+
+def sling():
+    leather = Mat((150, 98, 56), rough=.2, spec=.2)
+    stone = Mat((150, 152, 160), rough=.35, grain=3, spec=.2)
+    f = Figure()
+    f.limb([(-20, 2, 0), (-15, 9, 0), (-8, 11, 0), (-3, 7, 0)], [.9, 1, 1, 1.4], leather)
+    f.limb([(20, 3, 0), (16, 11, 0), (9, 12, 0), (3, 7, 0)], [.9, 1, 1, 1.4], leather)
+    f.limb([(-22, 1.6, 0), (-19, 3, 0)], 1.8, leather)
+    f.ball((0, 4.6, 0), (7, 4, 5), leather)
+    f.part()
+    f.ball((0, 7.4, 2), (4.6, 4.2, 4), stone)
+    f.part()
+    f.ball((11, 2.4, 5), (3, 2.4, 2.6), stone)
+    f.ball((-12, 2, 5), (2.6, 2, 2.4), stone)
+    return f
+
+
+def wand():
+    f = Figure()
+    f.limb([(-20, 3, 0), (10, 10, 0)], [1.5, 1.9], DARKWOOD)
+    f.limb([(-21, 2.8, 0), (-16, 4, 0)], 2.3, GOLD)
+    f.limb([(7, 9.3, 0), (11, 10.2, 0)], 2.7, GOLD)
+    f.part()
+    f.ball((15, 11.4, 0), (4.6, 4.6, 4.6), glow(96, 170, 255))
+    f.ball((13.8, 13, 3.6), 1.4, glow(235, 248, 255))
+    return f
+
+
 def vial(rgb):
     f = Figure()
     glass = Mat((186, 214, 226), spec=.9, gloss=14, rough=0, glow=.15)
@@ -1211,4 +1256,5 @@ def lifescroll():
 ITEMS = {'DAGGER': dagger, 'SWORD': sword, 'AXE': axe, 'MACE': mace, 'STAFF': staff, 'BOW': bow, 'TORCH': torch,
          'APPLE': apple, 'BREAD': bread, 'WATER': water, 'IRONKEY': ironkey, 'GOLDKEY': goldkey, 'SKULLKEY': skullkey,
          'REDPOTION': lambda: vial((214, 34, 40)), 'BLUEPOTION': lambda: vial((52, 104, 232)), 'LEATHER': leather,
-         'CHAINMAIL': chainmail, 'HEARTSTONE': heartstone, 'CHEST': chest, 'OPENCHEST': openchest, 'LIFESCROLL': lifescroll}
+         'CHAINMAIL': chainmail, 'HEARTSTONE': heartstone, 'CHEST': chest, 'OPENCHEST': openchest, 'LIFESCROLL': lifescroll,
+         'DRAGONKEY': dragonkey, 'SLING': sling, 'WAND': wand}

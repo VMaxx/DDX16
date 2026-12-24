@@ -18,7 +18,7 @@ from artfile import ART, read_png, write_png                                    
 
 DIR = os.path.join(ART, 'walls')
 # the textures in the order of KIND in build_cast.py; 12 is $8c in src\\cast.asm
-NAMES = ['wall', 'door', 'door_iron', 'door_gold', 'door_skull', 'gate', 'stairs_down', 'stairs_up',
+NAMES = ['wall', 'door', 'door_iron', 'door_gold', 'door_dragon', 'gate', 'stairs_down', 'stairs_up',
          'switch_down', 'fountain', 'shrine', 'writing', 'switch_up', 'open_door',
          'fountain2', 'shrine2']         # ...2: the game changes to and fro between the two
 FLAT = ['floor', 'ceiling', 'plate', 'teleporter', 'teleporter2']      # seen from above, the far side at the top

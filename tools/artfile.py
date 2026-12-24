@@ -32,6 +32,13 @@ def item_files():
     return [(n, os.path.join(ART, 'items', '%02d_%s.png' % (k, n.lower()))) for k, n in enumerate(names, 1)]
 
 
+def is_boss(path):
+    """a boss: 4 pictures of 96 x 96, standing and 3 of its attack"""
+    if not os.path.exists(path):
+        return False
+    return struct.unpack('>II', open(path, 'rb').read(24)[16:]) == (384, 96)
+
+
 def load(path, boxes, height):
     """-> the pictures in a file, each h x w x 4"""
     w, h, rows = read_png(path)

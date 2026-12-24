@@ -22,6 +22,7 @@ $pad = 'B', 'Y', 'SELECT', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'X', 'L'
     }
     $Wait; if ($names.ContainsKey($w)) { $names[$w] } else { [int][char]$w.ToUpper() }
 }
+if ($b.Count -gt 508) { throw 'too many keys: 254 at most' }
 $sd = Join-Path $Out 'sd'
 New-Item -ItemType Directory -Force $sd | Out-Null
 $sd = (Resolve-Path $sd).Path

@@ -3,12 +3,15 @@
   build_sound.py DIR      writes DIR\\DDSOUND.BIN, or removes it if there are no sounds
 
 A file is named after a monster (rat.wav or 01_rat.wav) or an effect (step.wav,
-door.wav, ...: EFFECTS), or sounds\names.txt says what it is for. It becomes 8 bit mono. All have the same sample rate:
-the highest of RATES at which they fit in the upper half of the RAM.
+door.wav, ...: EFFECTS), or a monster's death (rat_death.wav), or sounds\names.txt
+says what it is for. It becomes 8 bit mono. The sample rates are the first of RATES
+at which all fit in the upper half of the RAM.
 
 DDSOUND.BIN is loaded to bank 64 on (src\\x16.asm). Its first page:
-  0  "DDS", 1        4  VERA's sample rate      then, by number of the effect,
-  $10 bank (0: no recording)    $40 page in the bank    $70 length in pages
+  0  "DDS", 3     VERA's sample rates: 4 all but the deaths   5 deaths
+                  6 the attack of a monster without a death sound, when it dies
+then, by number of the effect (a monster's death: DEATH + its number):
+  $10 bank (0: no recording)    $5a page in the bank    $a4 length in pages
 """
 import glob
 import os
@@ -22,17 +25,24 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 SOUNDS = os.path.join(ROOT, 'sounds')
 EFFECTS = ['step', 'bump', 'swing', 'hit', 'hurt', 'spell', 'door', 'pick', 'die', 'tele', 'click',  # SFX_
            'switch', 'locked', 'lockedchest', 'openchest', 'gate', 'unlock', 'drop',
-           'fountain', 'shrine']
+           'fountain', 'shrine', 'arrow', 'gas']
 FIRST, BANKS = 64, 64
-RATES = (42, 32, 21)            # times 48828 / 128 Hz: 16 kHz, 12 kHz, 8 kHz
+# (all but the deaths, the deaths), times 48828 / 128 Hz: 42 16 kHz, 32 12 kHz, 21 8 kHz
+RATES = ((42, 42), (42, 32), (42, 21), (32, 32), (32, 21), (21, 21))
+DYING = .7                      # speed of the attack sound as a death
 LONGEST = 255                   # pages
-NAMES = 48
+DEATH, NAMES = 48, 74           # SFX_DEATH in src\main.asm
 missing = {}                    # {name: file} in names.txt that are not there
 volume = {}                     # {name: 0-1}, from names.txt; 1 if not there
 
 
+def key(name):
+    """'Rat Death', rat-death -> rat_death"""
+    return re.sub(r'[ _-]+', '_', name.strip()).lower()
+
+
 def name_of(path):
-    return re.sub(r'^\d+_', '', os.path.splitext(os.path.basename(path))[0]).lower()
+    return key(re.sub(r'^\d+_', '', os.path.splitext(os.path.basename(path))[0]))
 
 
 def wav_files():
@@ -47,15 +57,16 @@ def wav_files():
                 assert line.count('=') == 1, 'sounds\\names.txt: "%s" is not "name = file"' % line
                 n, f = (v.strip() for v in line.split('='))
                 f, _, vol = (v.strip() for v in f.partition(','))
+                ns = [key(v) for v in n.split(',')]     # "rat_death, bat_death = squeal.wav"
                 if vol:
                     m = re.match(r'(\d+)\s*%$', vol)
                     assert m and 1 <= int(m.group(1)) <= 100, 'sounds\\names.txt: the volume in "%s" is not 1%% to 100%%' % line
-                    volume[n.lower()] = int(m.group(1)) / 100
+                    volume.update({n: int(m.group(1)) / 100 for n in ns})
                 f = f if f.lower().endswith('.wav') else f + '.wav'
                 if not os.path.exists(os.path.join(SOUNDS, f)):
-                    missing[n.lower()] = f
+                    missing.update({n: f for n in ns})
                     continue
-                given[n.lower()] = os.path.join(SOUNDS, f)
+                given.update({n: os.path.join(SOUNDS, f) for n in ns})
     for f in sorted(glob.glob(os.path.join(SOUNDS, '*.wav'))):
         assert name_of(f) not in out, 'two sounds for %s: %s and %s' % (name_of(f), out[name_of(f)], f)
         out[name_of(f)] = f
@@ -128,9 +139,11 @@ def effects():
     s = open(os.path.join(ROOT, 'gen', 'monsters.asm')).read()
     ids = re.search(r'^mt_sfx\s+\.byte (.*)', s, re.M).group(1).split(',')[1:]
     out = {n: k for k, n in enumerate(EFFECTS)}
-    for n, i in zip(re.findall(r'^mn\d+\s+\.null "(.*)"', s, re.M), ids):
+    for k, (n, i) in enumerate(zip(re.findall(r'^mn\d+\s+\.null "(.*)"', s, re.M), ids)):
         if '+' in i:
-            out[n.lower()] = len(EFFECTS) + int(i.split('+')[1])
+            out[key(n)] = len(EFFECTS) + int(i.split('+')[1])
+            assert out[key(n)] < DEATH
+        out[key(n) + '_death'] = DEATH + k
     return out
 
 
@@ -141,7 +154,7 @@ def main(out):
         print('sounds: there is no %s for "%s" (sounds\\names.txt): it has the simple sound' % (f, n))
     for n in [n for n in files if n not in ids]:
         f = files.pop(n)
-        assert name_of(f) == n, 'sounds\\names.txt: there is no monster or effect "%s". The effects are %s' % (
+        assert name_of(f) == n, 'sounds\\names.txt: there is no monster or effect "%s". A death is "rat_death"; the effects are %s' % (
             n, ', '.join(EFFECTS))
         if f not in files.values():
             print('sounds: %s is not used (no monster or effect has that name; see sounds\\names.txt)' % os.path.basename(f))
@@ -151,21 +164,32 @@ def main(out):
             os.remove(out)
         print('sounds: no recordings')
         return
-    for code in RATES:
-        snd = {n: convert(f, code, volume.get(n, 1)) for n, f in files.items()}
-        size = 256 + sum(map(len, snd.values()))
+    made = {}
+
+    def sound(n, code):
+        k = os.path.normcase(files[n]), code, volume.get(n, 1)
+        if k not in made:
+            made[k] = convert(*k)
+        return made[k]
+    deaths = [n for n in files if ids[n] >= DEATH]
+    for code, dcode in RATES:
+        snd = {n: sound(n, dcode if n in deaths else code) for n in files}
+        size = 256 + sum(map(len, set(snd.values())))      # (a file used twice is there once)
         if size <= BANKS * 0x2000:
             break
     assert size <= BANKS * 0x2000, 'the sounds are too long: %dK, and there is room for 512K' % (size // 1024)
-    head, data = bytearray(256), b''
-    head[:5] = b'DDS\1' + bytes([code])
+    head, data, where = bytearray(256), b'', {}
+    head[:7] = b'DDS\3' + bytes([code, dcode, round(code * DYING)])
     for n, d in snd.items():
-        at = 256 + len(data)
-        head[0x10 + ids[n]], head[0x40 + ids[n]] = FIRST + at // 0x2000, 0xa0 + at % 0x2000 // 256
-        head[0x70 + ids[n]] = len(d) // 256
-        data += d
+        at = where.setdefault(d, 256 + len(data))
+        head[0x10 + ids[n]], head[0x5a + ids[n]] = FIRST + at // 0x2000, 0xa0 + at % 0x2000 // 256
+        head[0xa4 + ids[n]] = len(d) // 256
+        if at == 256 + len(data):
+            data += d
     open(out, 'wb').write(bytes(head) + data)
     print('sounds: %d recordings at %d Hz, %dK of 512K' % (len(snd), 48828 * code // 128, size // 1024))
+    if deaths:
+        print('sounds: %d of them are deaths, at %d Hz' % (len(deaths), 48828 * dcode // 128))
 
 
 if __name__ == '__main__':

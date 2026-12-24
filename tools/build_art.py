@@ -15,7 +15,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from artfile import ITEM_BOX, MON_BOX, item_files, load, monster_files, write_png    # noqa: E402
+from artfile import ITEM_BOX, MON_BOX, is_boss, item_files, load, monster_files, write_png    # noqa: E402
 from build_cast import C64, FADE, FIXED, entry, steps                                # noqa: E402
 from spritelib import read_monster                                                   # noqa: E402
 
@@ -81,19 +81,97 @@ def choose(hist, fixed, n):
     return sorted(out, key=lambda c: lab(c)[0])
 
 
+def boss_pictures(path):
+    """the 4 big pictures, then the ones for 2 and 3 squares away"""
+    big = load(path, (96,) * 4, 96)
+    out = list(big)
+    for size in (48, 36):
+        k, n = size // 12, 96 // 12                         # 96 -> size: average n/k squares
+        a = big[0].astype(float)
+        rgb, on = a[..., :3], (a[..., 3] >= 128).astype(float)
+
+        def up(m):
+            return m.repeat(k, 0).repeat(k, 1).reshape((size, n, size, n) + m.shape[2:]).mean((1, 3))
+        w = up(on)
+        im = np.zeros((size, size, 4), np.uint8)
+        im[..., :3] = np.round(up(rgb * on[..., None]) / np.maximum(w, .01)[..., None])
+        im[..., 3] = 255 * (w >= .45)
+        out.append(im)
+    return out
+
+
+def boss_file(ix, floor):
+    """The 4 big pictures for things.asm: a column is two records, the first 64
+    lines and the 32 below, each lines to skip, count, pixels. A record never
+    crosses into another bank: 255 = go on in the next one."""
+    data, table = bytearray(), []
+    for p in ix:
+        on = p > 0
+        ys, xs = np.where(on.any(1))[0], np.where(on.any(0))[0]
+        y0, x0, x1 = ys[0], xs[0], xs[-1] + 1
+        table.append((len(data), x1 - x0, (x0 - 48) & 255, floor - y0))
+        q = np.zeros((96, 96), np.uint8)
+        q[:96 - y0] = p[y0:]
+        for x in range(x1 - x0):
+            for c in (q[:64, x0 + x], q[64:, x0 + x]):
+                o = np.where(c)[0]
+                a, n = (o[0], o[-1] + 1 - o[0]) if len(o) else (0, 0)
+                rec = bytes([a, n]) + c[a:a + n].tobytes()
+                if len(data) % BANK + len(rec) >= BANK:
+                    data.append(255)
+                    data.extend(b'\0' * (-len(data) % BANK))
+                data.extend(rec)
+    return data, table
+
+
+def boss_place(big, small, table, data, nm):
+    """gen\\boss.bin, and gen\\bossout.bin, the pictures it takes the place of
+    while the party is on its level. Fills in table; returns lines for art.asm"""
+    bd, bt = boss_file(big, 92)
+    at = []
+    for part, *_ in small:
+        if len(bd) % BANK + len(part) > BANK:
+            bd.extend(b'\0' * (-len(bd) % BANK))
+        at.append(len(bd))
+        bd.extend(part)
+    nb = -(-len(bd) // BANK)
+    bd.extend(b'\0' * (-len(bd) % BANK))
+    kind, level, *there = (int(v) for v in open(os.path.join(GEN, 'boss.txt')).read().split())
+    used = {t[0] for i, t in enumerate(table) if t and (i // 4 + 1 in there or i // 4 >= nm)}
+    free = [b for b in range(len(data) // BANK - nb + 1) if not used & set(range(b, b + nb))]
+    assert free, 'no %d banks of pictures that level %d can do without' % (nb, level + 1)
+    b0 = free[0]
+    print('boss: %d bytes, on level %d in the place of banks %d-%d of the pictures' % (sum(map(len, [bd])), level + 1, b0, b0 + nb - 1))
+    k = (kind - 1) * 4
+    table[k] = table[k + 1] = (b0, 0xa000, 1, 1, 0, 0)
+    for j in (0, 1):
+        table[k + 2 + j] = (b0 + at[j] // BANK, 0xa000 + at[j] % BANK) + small[j][1:]
+    open(os.path.join(GEN, 'boss.bin'), 'wb').write(bd)
+    open(os.path.join(GEN, 'bossout.bin'), 'wb').write(data[b0 * BANK:(b0 + nb) * BANK])
+    out = 'PIC_BOSS = %d\nBOSS_LVL = %d\nBOSS_BANK = ART_BANK+%d\n' % (k, level, b0)
+    for n, f in (('boss_bank', lambda t: 'BOSS_BANK+%d' % (t[0] // BANK)), ('boss_lo', lambda t: '$%02x' % (t[0] % BANK & 255)),
+                 ('boss_hi', lambda t: '$%02x' % (0xa0 + (t[0] % BANK >> 8))), ('boss_w', lambda t: str(t[1])),
+                 ('boss_x', lambda t: '$%02x' % t[2]), ('boss_t', lambda t: str(t[3]))):
+        out += '%-9s .byte %s\n' % (n, ','.join(f(t) for t in bt))
+    return out
+
+
 def main():
     pics, names = [], []
     for kind, files, boxes, height in (('monster', monster_files(), MON_BOX, 64), ('item', item_files(), ITEM_BOX, 32)):
         for name, path in files:
-            if os.path.exists(path):
+            boss = kind == 'monster' and is_boss(path)
+            if boss:
+                views = boss_pictures(path)
+            elif os.path.exists(path):
                 views = load(path, boxes, height)
             else:
                 assert kind == 'monster', '%s is missing: run tools\\draw_art.py' % path
                 print('%s has no picture in art\\monsters: using the C64 one' % name)
                 views = c64_picture(name)
-            for v, k in zip(views, LIGHT[kind]):
+            for v, k in zip(views, (1, 1, 1, 1, .74, .50) if boss else LIGHT[kind]):
                 pics.append((np.clip(v[..., :3] * k, 0, 255), v[..., 3] >= 128))
-                names.append((kind, name))
+                names.append((kind, name, boss))
     hist = {}
     for rgb, on in pics:
         q = np.round(rgb[on] / 17).astype(int)
@@ -108,14 +186,17 @@ def main():
     val = np.array([c for _, c in fixed] + own)
     vl = lab(val)
 
-    data, table, index = bytearray(), [], []
+    data, table, index, big, small = bytearray(), [], [], [], []
     err = []
-    for rgb, on in pics:
+    for (rgb, on), (_, name, boss) in zip(pics, names):
         h, w = on.shape
         assert on.any(), 'an empty picture'
         d = ((lab(rgb)[:, :, None] - vl[None, None]) ** 2).sum(3)
         ix = np.where(on, num[d.argmin(2)], 0).astype(np.uint8)
         err.append(np.sqrt(d.min(2)[on]).mean())
+        if boss and h == 96:
+            big.append(ix)
+            continue
         ys, xs = np.where(on.any(1))[0], np.where(on.any(0))[0]
         y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
         part = b''
@@ -123,6 +204,15 @@ def main():
             c = np.where(on[y0:y1, x])[0]
             a, n = (c[0], c[-1] + 1 - c[0]) if len(c) else (0, 0)
             part += bytes([a, n]) + ix[y0 + a:y0 + a + n, x].tobytes()
+        if boss:                                                # in its own file (boss_place)
+            if h == 48:
+                table += [None, None]
+                index += [big[0][::2, ::2].repeat(2, 0).repeat(2, 1)[16:80, 16:80], big[3][16:80, 16:80]]
+            table.append(None)
+            small.append((part, x1 - x0, y1 - y0, (x0 - w // 2) & 255, h - y0 - 4 * h // 96))
+            index.append(ix[-32:, (w - 32) // 2:(w + 32) // 2])
+            index[-1] = np.pad(index[-1], ((32, 0), (0, 0)))
+            continue
         if len(data) % BANK + len(part) > BANK:                 # none crosses into another bank
             data.extend(b'\0' * (-len(data) % BANK))
         table.append((len(data) // BANK, 0xa000 + len(data) % BANK, x1 - x0, y1 - y0, (x0 - w // 2) & 255, h - y0))
@@ -131,6 +221,7 @@ def main():
     data.extend(b'\0' * (-len(data) % BANK))
     open(os.path.join(GEN, 'art.bin'), 'wb').write(data)
     nm = len(monster_files())
+    boss_asm = boss_place(big, small, table, data, nm) if big else 'PIC_BOSS = 255\n'
 
     def tab(label, vals):
         vals = list(vals)
@@ -145,6 +236,7 @@ def main():
         w('; generated by build_art.py: 4 pictures a monster (near, attack, 2 away, 3 away),\n'
           '; then 4 an item (own square, 1, 2, 3 away). pic_x: left edge from the middle;\n'
           '; pic_t: top edge above the floor\nPIC_ITEM = %d\n' % (nm * 4))
+        w(boss_asm)
         w('pic_bank\n' + ''.join('        .byte %s\n' % ','.join('ART_BANK+%d' % t[0] for t in table[k:k + 8])
                                for k in range(0, len(table), 8)))
         for label, f in (('pic_lo', lambda t: t[1] & 255), ('pic_hi', lambda t: t[1] >> 8), ('pic_w', lambda t: t[2]),

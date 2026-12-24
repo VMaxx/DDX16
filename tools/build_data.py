@@ -878,7 +878,7 @@ print('monsters: %d types (%s), pictures in gen\\monsters.bin'
 # Levels
 ITEMS = ['NONE', 'DAGGER', 'SWORD', 'AXE', 'MACE', 'STAFF', 'BOW', 'TORCH', 'APPLE', 'BREAD',
          'WATER', 'IRONKEY', 'GOLDKEY', 'SKULLKEY', 'REDPOTION', 'BLUEPOTION', 'LEATHER',
-         'CHAINMAIL', 'HEARTSTONE', 'CHEST', 'OPENCHEST', 'LIFESCROLL']
+         'CHAINMAIL', 'HEARTSTONE', 'CHEST', 'OPENCHEST', 'LIFESCROLL', 'DRAGONKEY', 'SLING', 'WAND']
 IT = {n: k for k, n in enumerate(ITEMS)}
 assert len(ITEMS) <= 64   # level files use the top two bits of the item type
 _asm = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'data.asm')).read()
@@ -916,7 +916,7 @@ LEVELS = [
             "########################",
         ],        
         'items': [['APPLE'], ['TORCH'], ['CHEST', 'BREAD', 'WATER'], ['LEATHER'], ['IRONKEY'],
-                  ['CHEST:GOLDKEY','GOLDKEY', 'REDPOTION', 'AXE'], ['CHAINMAIL', 'BLUEPOTION']],
+                  ['CHEST:GOLDKEY','GOLDKEY', 'REDPOTION', 'MACE'], ['REDPOTION', 'BLUEPOTION']],
         'triggers': [('toggle', 0),
                      ('msg', 'A LEVER IN THE GREAT HALL',
                              'RAISES THE EASTERN GATE.')],
@@ -971,7 +971,7 @@ LEVELS = [
             "#.....#.....#....D.#...#",
             "#D##W#############.#...#",
             "#................#.#.$.#",
-            "#...$............#.#...#",
+            "#...$............#_#...#",
             "#.......k.k......#.#...#",
             "#########D########.#...#",
             "#.........#.....$#...s.#",
@@ -980,10 +980,11 @@ LEVELS = [
             "#.......#...#..e.#######",
             "###F####################",
         ],
-        'items': [['CHEST','IRONKEY'], ['BREAD'],['TORCH'], ['REDPOTION']],
+        'items': [['CHEST','IRONKEY', 'SWORD'], ['BREAD'],['TORCH'], ['REDPOTION']],
         'triggers': [('tele', 0),
                      ('msg', 'IT SMELLS OF MUSHROOMS',
-                             'THE WALLS ARE STICKY.')
+                             'THE WALLS ARE STICKY.'),
+                     ('arrow', 10)
                     ],
     },    
 #   level 4
@@ -1012,8 +1013,8 @@ LEVELS = [
             "#.........p..#...D.....#",
             "########################",
         ],
-        'colours': ('BROWN', 'ORANGE'),
-        'items': [['IRONKEY'], ['TORCH'],['APPLE']],
+        'colours': ('PURPLE', 'LIGHT GREY'),
+        'items': [['IRONKEY'], ['TORCH'],['APPLE', 'BOW']],
         'triggers': [('msg', 'CLICKS AND CLACKS',
                              'BITES AND GNASHES.'),
                      ('toggle', 0)
@@ -1032,7 +1033,7 @@ LEVELS = [
             "#..$..#......#D#####...#",
             "#.....#......#.f...#...#",
             "#..a..#####D##.....#.T.#",
-            "#.....#.f#...##W##D#####",
+            "#.....#.f#._.##W##D#####",
             "#............#####.....#",
             "#......##........#..f..#",
             "#......##...###..#.....#",
@@ -1045,9 +1046,10 @@ LEVELS = [
             "#.......#...#..........#",
             "########################",
         ],
-        'colours': ('BROWN', 'ORANGE'),
-        'items': [['BLUEPOTION']],        
+        'colours': ('PURPLE', 'LIGHT GREY'),
+        'items': [['BLUEPOTION', 'LEATHER']],        
         'triggers': [('tele', 0),
+                     ('poison', 15),
                      ('msg', 'REEKS OF MILDEW',
                              'COVER YOUR MOUTH.')
                     ],
@@ -1079,7 +1081,7 @@ LEVELS = [
             "########################",
         ],
         'colours': ('DARK GREY', 'GREEN'),
-        'items': [['TORCH'],['BLUEPOTION'],['REDPOTION']],        
+        'items': [['TORCH'],['BLUEPOTION', 'AXE'],['REDPOTION']],        
         'triggers': [('tele', 0),
                      ('toggle', 0),
                     ],
@@ -1095,7 +1097,7 @@ LEVELS = [
             "#.....#........#.......#",
             "#.....#........#...*...#",
             "#..T..#......a.#.......#",
-            "##########.##############",
+            "##########!##############",
             "#......................#",
             "#..n.$....############.#",
             "#........n#............#",
@@ -1113,6 +1115,7 @@ LEVELS = [
         'colours': ('DARK GREY', 'GREEN'),
         'items': [['IRONKEY'],['CHEST:IRONKEY','LIFESCROLL'],['BLUEPOTION']],        
         'triggers': [('tele',0),('tele',1),
+                     ('arrow', 14),
                      ('toggle', 0),
                      ('toggle', 0),
                      ('toggle', 0),
@@ -1148,7 +1151,7 @@ LEVELS = [
             "########################",
         ],
         'colours': ('BLUE', 'LIGHT BLUE'),
-        'items': [['REDPOTION'],['REDPOTION']],        
+        'items': [['REDPOTION', 'CHAINMAIL'],['REDPOTION']],        
         'triggers': [('msg', 'THERE IS THE CHILL',
                              'OF DEATH IN HERE.'),
                     ],
@@ -1159,7 +1162,7 @@ LEVELS = [
             "########################",
             "#........#..$...#....>.#",
             "#....a...#...a.........#",
-            "#...............####...#",
+            "#........!......####...#",
             "#..#####################",
             "#...............##..l..#",
             "#...a....#..a...XD..m..#",
@@ -1181,7 +1184,7 @@ LEVELS = [
         ],
         'colours': ('BLUE', 'LIGHT BLUE'),
         'items': [['CHEST', 'BREAD', 'WATER'],['TORCH'],['REDPOTION']],        
-        'triggers': [
+        'triggers': [('poison', 20),
                     ],
     },            
 #   level 10
@@ -1196,7 +1199,7 @@ LEVELS = [
             "#.g..#...t..D......d...#",
             "######......#..........#",
             "###S##D###########D#####",
-            "#........#.............#",
+            "#........#........_....#",
             "#........###.d.#.......#",
             "##H#######>##D##########",
             "#......w.#.#...#...y...#",
@@ -1211,10 +1214,11 @@ LEVELS = [
             "########################",
         ],
         'colours': ('RED', 'LIGHT RED'),
-        'items': [['IRONKEY'],['GOLDKEY']],
+        'items': [['IRONKEY'],['GOLDKEY', 'AXE']],
         'triggers': [('msg', 'FROM FREEZING',
                              'TO THE FIRE'),
                     ('toggle', 0),
+                    ('arrow', 18),
                     ],
     },
 #   level 11
@@ -1228,8 +1232,8 @@ LEVELS = [
             "S..d.......#..#g...#####",
             "##########D###..##.....#",
             "#........#.##..#.####..#",
-            "##.#####.#.#####t......#",
-            "#..#P....#.F#....#.#####",
+            "##.#####.#_#####t......#",
+            "#..#P....#.F#....#!#####",
             "#.########.#######.....#",
             "#...g....#<##...#.###..#",
             "#.####.#.####.##.......#",
@@ -1249,6 +1253,7 @@ LEVELS = [
                     ('msg', 'WELCOME TO THE',
                              'MAZE OF DEATH.'),
                     ('toggle', 0),
+                    ('arrow', 20), ('poison', 25),
                     ('tele',0),
                     ],
     },    
@@ -1256,31 +1261,32 @@ LEVELS = [
     {
         'map': [
             "########################",
-            "#....$...d########.....#",
+            "#....$...d########y...y#",
             "#.........########..$..#",
-            "#....g....########.i...#",
+            "#....o....########.y...#",
             "#.........########.....#",
-            "#d........########..i..#",
+            "#d........########..y..#",
             "#####Q############.....#",
-            "A........#.......#.....#",
+            "A......t.#w......#.....#",
             "#........#...w...#.....#",
             "#........#.......#.....#",
             "#........D.......D.....#",
-            "#..t.....#.......#..i..#",
-            "#........#...i...#.....#",
+            "#..t.....#.......#..y..#",
+            "#........#...w...#.....#",
             "#........#.......#######",
-            "#........#.......F######",
-            "####.####W.......#######",
-            "#........#.......#######",
+            "#t......t#.w.....F######",
+            "####D####W.......#######",
+            "#i......i#.......#######",
             "#......$.###############",
-            "#..i.....###############",
+            "#i......i###############",
             "#....<...###############",
-            "#........###############",
+            "#i......i###############",
             "########################",
         ],
-        'items': [['HEARTSTONE'], ['SKULLKEY'], ['APPLE', 'WATER', 'REDPOTION']],
+        'items': [['CHEST:SKULLKEY', 'HEARTSTONE'], ['DRAGONKEY'], ['APPLE', 'WATER', 'REDPOTION']],
+        'boss_drops': 'SKULLKEY',
         'triggers': [('msg', 'THE GUARDIAN NEVER SLEEPS.',
-                             'ONLY THE SKULL OPENS ITS DOOR.')],
+                             'ONLY THE DRAGON KEY OPENS ITS DOOR.')],
     },
 ]
 
@@ -1436,18 +1442,34 @@ for _lv, _L in enumerate(LEVELS):
 CH = {'#': T_WALL, '.': T_FLOOR, 'D': T_DOORC, 'O': T_DOORO, 'L': T_LOCKED | 0x10,
       'Y': T_LOCKED | 0x20, 'Q': T_LOCKED | 0x30, '>': T_STDN, '<': T_STUP, 'P': T_PIT,
       '_': T_PLATE, 'S': T_SWITCH, 'T': T_TELE, 'F': T_FOUNT, 'A': T_SHRINE, 'X': T_FAKE,
-      'H': T_GATEC | F_GATE, 'W': T_WRIT, '@': T_FLOOR, '$': T_FLOOR, '*': T_FLOOR}
+      'H': T_GATEC | F_GATE, 'W': T_WRIT, '!': T_FLOOR, '@': T_FLOOR, '$': T_FLOOR, '*': T_FLOOR}
 for c in MON:
     CH[c] = T_FLOOR
 
 mapbytes = []
 objs = []      # (type, lvl, x, y)
 mons = []      # (type, lvl, x, y)
+hidden = []    # (lvl, x, y) of the hidden traps
 trigs = []     # (lvl, x, y, act, a1, a2, a3)
 wmsgs = []
 start = None
 stairs = {}
 grids = []
+def _is_boss(k):            # its pictures are only there on its own level (build_art.py)
+    p = os.path.join(MONDIR, '..', 'art', 'monsters', MONSTERS[k - 1]['file'][:-4] + '.png')
+    return os.path.exists(p) and open(p, 'rb').read(24)[16:] == bytes([0, 0, 1, 128, 0, 0, 0, 96])
+
+
+BOSSES = [k for k in range(1, len(MONSTERS) + 1) if _is_boss(k)]
+assert len(BOSSES) <= 1, 'only one boss for now'
+BOSS_DROP = 0
+if BOSSES:
+    _lv = [n for n, L_ in enumerate(LEVELS) if any(MONSTERS[BOSSES[0] - 1]['letter'] in r for r in L_['map'])]
+    assert len(_lv) == 1, 'the boss must be on exactly one level'
+    with open(os.path.join(OUT, 'boss.txt'), 'w') as fh:        # its type, its level, all types there
+        fh.write(' '.join(str(v) for v in [BOSSES[0], _lv[0]] + sorted(
+            {MON[c] for r in LEVELS[_lv[0]]['map'] for c in r if c in MON})))
+
 for lv, L_ in enumerate(LEVELS):
     rows = [(r + '#' * 32)[:32] for r in L_['map']]
     rows += ['#' * 32] * (32 - len(rows))
@@ -1463,12 +1485,17 @@ for lv, L_ in enumerate(LEVELS):
                 spots.append((x, y))
             if c in MON:
                 mons.append((MON[c], lv, x, y))
+                if MON[c] in BOSSES and 'boss_drops' in L_:     # hidden until it dies (src\\boss.asm)
+                    BOSS_DROP = IT[L_['boss_drops']]
+                    objs.append((BOSS_DROP | 0x80, lv, x, y))
             if c == 'H':
                 gates.append((x, y))
             if c == '*':
                 dests.append((x, y))
-            if c in 'S_TW':
+            if c in 'S_TW!':
                 tcells.append((x, y))
+            if c == '!':
+                hidden.append((lv, x, y))
             if c in '<>':
                 stairs[(lv, c)] = (x, y)
     assert len(spots) == len(L_['items']), 'level %d has %d $ squares but %d lists in items' % (
@@ -1489,12 +1516,12 @@ for lv, L_ in enumerate(LEVELS):
                 continue
             assert n in IT and n not in ('NONE', 'OPENCHEST'), '%s: unknown item %s' % (where, n)
             objs.append((IT[n] | hide, lv, x, y))
-    assert len(tcells) == len(L_['triggers']), 'level %d has %d trigger squares (S _ T W) but %d entries in triggers' % (
+    assert len(tcells) == len(L_['triggers']), 'level %d has %d trigger squares (S _ T W !) but %d entries in triggers' % (
         lv + 1, len(tcells), len(L_['triggers']))
     # one entry per S _ T W square, in reading order: an action, or a list of
     # actions all done together: ('toggle', g) ('open', g) ('close', g) with g a
     # gate number (H in reading order, from 0) or a list of them, ('tele', n)
-    # to the n-th *, ('msg', line1, line2)
+    # to the n-th *, ('msg', line1, line2), ('arrow', damage), ('poison', HP)
     for (x, y), t in zip(tcells, L_['triggers']):
         where = 'level %d trigger at column %d, row %d' % (lv + 1, x, y)
         for a in (t if isinstance(t, list) else [t]):
@@ -1513,8 +1540,12 @@ for lv, L_ in enumerate(LEVELS):
             elif a[0] == 'msg':
                 trigs.append((lv, x, y, 5, len(wmsgs), 0))
                 wmsgs.append((a[1], a[2]))
+            elif a[0] in ('arrow', 'poison'):
+                top = 100 if a[0] == 'arrow' else 255
+                assert len(a) == 2 and isinstance(a[1], int) and 1 <= a[1] <= top, '%s: %r needs a number, 1-%d' % (where, a, top)
+                trigs.append((lv, x, y, {'arrow': 6, 'poison': 7}[a[0]], a[1], 0))
             else:
-                raise AssertionError('%s: unknown action %r (toggle, open, close, tele, msg)' % (where, a[0]))
+                raise AssertionError('%s: unknown action %r (toggle, open, close, tele, msg, arrow, poison)' % (where, a[0]))
 
 # stairs consistency
 for lv in range(len(LEVELS) - 1):
@@ -1549,7 +1580,7 @@ for lv, rows in enumerate(grids):
         lv + 1, stairs.get((lv, '<')))
     q = deque([sx])
     seen.add(sx)
-    walk = set('.@$*_PDOLYQHXT') | set(MON)
+    walk = set('.@$*_!PDOLYQHXT') | set(MON)
     tele = {}
     for t in trigs:
         if t[0] == lv and t[3] == 4:
@@ -1569,7 +1600,7 @@ for lv, rows in enumerate(grids):
                 q.append((nx, ny))
     for y, r in enumerate(rows):
         for x, c in enumerate(r):
-            if c in '.$*_' or c in MON:
+            if c in '.$*_!' or c in MON:
                 assert (x, y) in seen, ('unreachable', lv, x, y, c)
 
 _main = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'main.asm')).read()
@@ -1583,7 +1614,7 @@ NTRIG = len(trigs)
 # level starts to pick from them, and two things a level's chest may hold.
 # A change here needs a new RD_VER in random.asm.
 RD_KINDS = 5
-rd_mon = sorted(range(1, len(MONSTERS) + 1), key=lambda k: (MONSTERS[k - 1]['xp'], MONSTERS[k - 1]['hp'], k))
+rd_mon = sorted((k for k in range(1, len(MONSTERS) + 1) if k not in BOSSES), key=lambda k: (MONSTERS[k - 1]['xp'], MONSTERS[k - 1]['hp'], k))
 RD_GEAR = [('LEATHER', 'LEATHER'), ('LEATHER', 'SWORD'), ('LEATHER', 'BOW'), ('SWORD', 'AXE'),
            ('CHAINMAIL', 'LEATHER'), ('LIFESCROLL', 'BOW'), ('CHAINMAIL', 'AXE'), ('CHAINMAIL', 'LIFESCROLL'),
            ('CHAINMAIL', 'AXE'), ('LIFESCROLL', 'CHAINMAIL'), ('CHAINMAIL', 'AXE'), ('LIFESCROLL', 'LIFESCROLL')]
@@ -1657,9 +1688,14 @@ with open(os.path.join(OUT, 'levels.asm'), 'w') as fh:
         start_dir, x_, y_ = next((d, ux + dx, uy + dy) for d, (dx, dy) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0)))
                                  if rows_[uy + dy][ux + dx] not in '#')
         start = (lv_ - 1, x_, y_)
+    w('BOSS_DROP = %d\n' % BOSS_DROP)
     w('START_LVL = %d\nSTART_X = %d\nSTART_Y = %d\n' % tuple(start))
     w('START_DIR = %d\n' % start_dir)
     w('NTRIG = %d\n' % NTRIG)
+    w('NHID = %d\n' % len(hidden))
+    if hidden:
+        for name, k in (('ht_lvl', 0), ('ht_x', 1), ('ht_y', 2)):
+            w(name + '\n' + asm_bytes([t[k] for t in hidden]) + '\n')
     w('NLEV = %d\n' % NLEV)
     w('MAXDOOR = %d                 ; most door/gate cells on one level\n' % max(maxdoor, 8))      # (8: RD_DOORS)
     offs = [sum(lvx[:k]) for k in range(NLEV + 1)]
@@ -1748,12 +1784,13 @@ ITEM_ART = {
                    "..kwkkkkwk..", "..kwwwwwwk..", ".kwkkkkwk...", ".kwwwwwwk...",
                    "kcckkkkkkk..", ".kkkwcwck..."],
 }
-ITEM_ART['GOLDKEY'] = ITEM_ART['IRONKEY']
+ITEM_ART['GOLDKEY'] = ITEM_ART['DRAGONKEY'] = ITEM_ART['IRONKEY']
 ITEM_ART['BLUEPOTION'] = ITEM_ART['REDPOTION']
+ITEM_ART['SLING'], ITEM_ART['WAND'] = ITEM_ART['BOW'], ITEM_ART['STAFF']      # (not seen on the X16)
 ITEM_COL = {'DAGGER': 9, 'SWORD': 9, 'AXE': 9, 'MACE': 9, 'STAFF': 9, 'BOW': 9,
             'TORCH': 8, 'APPLE': 2, 'BREAD': 8, 'WATER': 9, 'IRONKEY': 12, 'GOLDKEY': 7,
             'SKULLKEY': 15, 'REDPOTION': 2, 'BLUEPOTION': 14, 'LEATHER': 9, 'CHAINMAIL': 15, 'HEARTSTONE': 10,
-            'CHEST': 9, 'OPENCHEST': 9, 'LIFESCROLL': 7}
+            'CHEST': 9, 'OPENCHEST': 9, 'LIFESCROLL': 7, 'DRAGONKEY': 2, 'SLING': 9, 'WAND': 14}
 ITEM_SMALL = {
     ('AXE', 1): ["............", "............", "............", "............",
         "............", "............", "............", "............",
