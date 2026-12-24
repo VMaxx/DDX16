@@ -10,8 +10,8 @@ types. Names, colours and stats stay in memory.
 
 ## Making your own
 
-1. Copy one of the files, for example `15_troll.txt` to `20_ogre.txt`
-   (the next free number: there are 19 now).
+1. Copy one of the files, for example `15_troll.txt` to `21_ogre.txt`
+   (the next free number: there are 20 now).
 2. Change `name`, `letter` (a lower-case letter no other monster uses),
    `colour` and the stats.
 3. Draw the picture: 21 rows of exactly 24 characters.
@@ -21,7 +21,7 @@ types. Names, colours and stats stay in memory.
    - `w` white (eyes, teeth, highlights)
 4. Run `build.ps1`. It checks the file and stops with a clear message if
    something is wrong (a short row, an unknown character, a stat over 255).
-5. Draw its real picture as `art\monsters\20_ogre.png` (the main README has the
+5. Draw its real picture as `art\monsters\21_ogre.png` (the main README has the
    layout) and build again. `gen\art_preview.png` shows all the pictures.
 
 Things to know:
@@ -81,6 +81,9 @@ The sound fades out over its length. For a different shape add two more
 numbers, attack and decay, 0-15 each, as for the SID chip:
 `sound: saw 7 0 30 4 9` swells in before it fades.
 
+When the monster dies, `sounds\<name>_death.wav` plays, or its attack recording
+slowed down (see *Recorded sounds* in the main README).
+
 The sound plays whenever the monster attacks, hit or miss, in place of the
 swing and hurt sounds. Leave the line out and the monster makes those
 instead. Each sound costs 5 bytes of memory.
@@ -118,4 +121,4 @@ Hand-made levels in `tools\build_data.py` place monsters with their
 in `_dummy()`: one group of four letters per stretch of levels, tougher
 further down. The troll, shade, ice goblin, ice lice and ice mosquito are
 in none of the groups, so they only appear where your own levels place them,
-and in the random dungeons, which use every monster (sorted by `xp`).
+and in the random dungeons, which use every monster (sorted by `xp`) but the boss.
