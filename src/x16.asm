@@ -158,18 +158,21 @@ load_sounds
         lda #SND_BANK
         sta RAM_BANK
         lda $a000
-        cmp #$44                ; "DDS", 1
+        cmp #$44                ; "DDS", 3
         bne _no
         lda $a003
-        cmp #1
+        cmp #3
         bne _no
-        lda $a004
-        sta snd_rate
+        ldx #2
+-       lda $a004,x
+        sta snd_rate,x
+        dex
+        bpl -
         lda #1
         sta snd_on
 _no     rts
 snd_on   .byte 0
-snd_rate .byte 0
+snd_rate .byte 0, 0, 0          ; of the sounds, the deaths, and an attack as a death
 
 ; A recorded sound goes from the RAM through VERA's queue of 4095 samples. The
 ; interrupt tops the queue up, 512 at most each time (a frame plays 267).
@@ -179,6 +182,9 @@ smp_bank .byte 0                ; smp_bank (0: nothing to play)
 smp_pos .byte 0
 smp_left .byte 0                ; pages
 smp_after .byte 0               ; effect + 1 to play after this one
+smp_rate .byte 0
+smp_fade .byte 0                ; frames left of a sound that fades out, or 0
+FADE_LEN = 80                   ; it starts to fade when SND_VOL * 8 are left
 
 ; X = effect: C=1 if it has a recording, which starts. Interrupts are off.
 smp_play
@@ -204,13 +210,29 @@ _no     clc
 ; X = effect, bank SND_BANK selected: it comes next into the queue
 smp_set lda $a010,x
         sta smp_bank
-        lda $a040,x
+        lda $a05a,x
         sta smp_ptr+1
         stz smp_ptr
         stz smp_pos
-        lda $a070,x
+        lda $a0a4,x
         sta smp_left
         stz smp_after
+        stz smp_fade
+        lda #SND_VOL
+        sta AUDIO_CTRL
+        lda snd_rate
+        cpx #SFX_DEATH
+        bcc +
+        lda snd_rate+1
++       sta smp_rate
+        rts
+
+; the recording that has just started is a dying monster's attack
+smp_dying
+        lda snd_rate+2
+        sta smp_rate
+        lda #FADE_LEN
+        sta smp_fade
         rts
 
 ; X = effect: C=1 if it will be played after the present one. Keeps X.
@@ -237,6 +259,12 @@ _no     clc
 smp_stop
         stz smp_bank
         stz smp_after
+        jsr smp_quiet
+        stz AUDIO_DATA          ; ends on silence: VERA holds the last sample
+        stz AUDIO_DATA
+        lda smp_rate
+        sta AUDIO_RATE
+        rts
 smp_quiet
         stz AUDIO_RATE
         lda #$80 | SND_VOL
@@ -247,6 +275,17 @@ smp_quiet
 smp_update
         lda smp_bank
         beq _rts
+        lda smp_fade
+        beq +
+        dec smp_fade
+        beq _faded
+        lsr a
+        lsr a
+        lsr a
+        cmp #SND_VOL
+        bcs +
+        sta AUDIO_CTRL
++       lda smp_bank
         sta RAM_BANK
         ldy smp_pos
         jsr _256
@@ -254,9 +293,16 @@ smp_update
         beq +
         jsr _256
 +       sty smp_pos
-        lda snd_rate
+        lda smp_rate
         sta AUDIO_RATE
 _rts    rts
+_faded  ldx smp_after           ; the next one, if there is one
+        beq smp_stop
+        dex
+        lda #SND_BANK
+        sta RAM_BANK
+        jsr smp_set
+        jmp smp_quiet
 _256    ldx #0
 _l      bit AUDIO_CTRL
         bmi _rts                ; full
@@ -400,7 +446,7 @@ show_view
 -       lda sprattr,x
         sta VERA_D0
         inx
-        cpx #120                ; NSLOT * 8
+        cpx #NSPR * 8
         bne -
         lda gback               ; now draw in the other set
         eor #1
@@ -689,7 +735,7 @@ _row    lda gptr
         rts
         .cerror (<VT_MM) != 0
 
-sprattr .fill 120, 0            ; (things.asm)
+sprattr .fill NSPR * 8, 0            ; (things.asm)
 
 ; ---------------------------------------------------------------------------
 ; the SID's three voices, played by three PSG voices. The PSG has no

@@ -29,7 +29,7 @@ game on level 5, to try it.
 
 - The game always has 12 levels (`TOTAL_LEVELS` in `tools\build_data.py`). All 12
   are hand-made now; for more, raise it (and the title page's `TWELVE` in
-  `src\data.asm`); that has not been tried here.
+  `src\data.asm`). 20 levels fitted when that was tried, before the boss was added.
 - Your hand-made levels come first, in the order you list them.
 - The level that holds the `HEARTSTONE` is always the last level (12),
   wherever it appears in the list. Exactly one level must hold it.
@@ -61,13 +61,14 @@ game on level 5, to try it.
 | `O`     | door, open             |                                                                             |
 | `L`     | locked door, iron key  | the key is used up                                                          |
 | `Y`     | locked door, gold key  | the key is used up                                                          |
-| `Q`     | locked door, skull key | the key is used up                                                          |
+| `Q`     | locked door, dragon key| the key is used up                                                          |
 | `H`     | gate, closed           | opened and closed only by triggers                                          |
 | `X`     | fake wall              | looks like wall; the party can walk through                                 |
 | `>`     | stairs down            |                                                                             |
 | `<`     | stairs up              | needs a floor square (`.`) beside it                                        |
 | `P`     | pit                    | drops the party to the level below, with fall damage                        |
 | `_`     | pressure plate         | trigger: fires every time the party steps on it                             |
+| `!`     | hidden trap            | trigger: looks like floor; goes off once, the first time it is stepped on   |
 | `S`     | wall switch            | trigger: fires each time it is used (face it, SPACE)                        |
 | `T`     | teleporter             | trigger: fires every time the party steps on it                             |
 | `W`     | writing on the wall    | trigger: shows its inscription when used                                    |
@@ -102,7 +103,7 @@ must be equal. Each entry is a list, so one square can hold a pile:
 | Item | What it is |
 |---|---|
 | `DAGGER` 4, `MACE` 6, `SWORD` 7, `AXE` 10, `STAFF` 3 | weapons (the number is the damage) |
-| `BOW` 6 | ranged weapon: works from the back row |
+| `SLING` 4, `WAND` 3, `BOW` 6 | ranged weapons: work from the back row |
 | `LEATHER` 2, `CHAINMAIL` 4 | armour (taken off each hit) |
 | `TORCH` | light |
 | `APPLE` 40, `BREAD` 90 | food |
@@ -110,8 +111,26 @@ must be equal. Each entry is a list, so one square can hold a pile:
 | `REDPOTION` 35 | heals |
 | `BLUEPOTION` 25 | restores magic |
 | `LIFESCROLL` | brings a dead hero back at a quarter of full HP |
-| `IRONKEY`, `GOLDKEY`, `SKULLKEY` | open `L`, `Y`, `Q` doors and locked chests |
+| `IRONKEY`, `GOLDKEY` | open `L` and `Y` doors, and chests locked with them |
+| `DRAGONKEY` | opens `Q` doors; not for chests |
+| `SKULLKEY` | only for chests locked with it |
 | `HEARTSTONE` | the goal: its level is always the last |
+
+The heroes start with a dagger (Haldor and Skara), the sling (Elwen) and the wand
+(Zorian): `hi_weapon` in `src\data.asm`. Better gear is spread over the levels:
+
+| Level | Weapon or armour |
+|---|---|
+| 1 | leathers; mace (gold chest, its key is on level 2) |
+| 3 | sword (in the chest with the iron key) |
+| 4 | bow |
+| 5 | leathers |
+| 6 | axe |
+| 8 | chainmail |
+| 10 | axe |
+
+`build.ps1 -Level n` gives its party what there is to find before that level
+(`try_party` in `src\game.asm`): change that too when you move things.
 
 ### Chests
 
@@ -152,18 +171,50 @@ Put a monster's letter on a floor square. Each monster type is a file in
 | `d` | demon    | 100 | 18 | 25 | 40 | 110 |
 | `t` | troll    | 100 | 18 | 25 | 40 | 110 |
 | `g` | golem    | 120 | 16 | 25 | 60 | 100 |
+| `o` | dragon   | 255 | 34 | 30 | 45 | 250 |
 
 (This table was correct when written; the files in `monsters\` are what
 counts.) Speed is frames between moves, 50 a second: smaller is faster.
 
-A level can have at most **32 monsters**, of any types.
+A level can have at most **32 monsters**, of any types but the dragon, which can
+only be on one level.
 
 Monsters do not get stronger with depth: a level is as hard as the monsters
 you place. Heroes gain HP, STR, DEX and WIS as they level up.
 
+### The boss
+
+The dragon (`o`) is a boss: a monster whose picture has 96x96 dots for each view
+(the main README has the layout). There can be one kind of boss, on one level only;
+the build stops if it finds another. Its pictures are loaded from the SD card
+(`BOSS.BIN`) on the way into that level, in the place of 24K of pictures the level
+does not need. So the level cannot use every kind of monster: if too many are in the
+way, the build says so. Place it once.
+
+The level can also say what the boss leaves where it dies, which can be any item:
+
+```python
+'boss_drops': 'SKULLKEY',
+```
+
+The item is counted as one of the level's items, but needs no `$` square.
+
+### The quest on level 12
+
+As an example, this is how the last level is made:
+
+1. The dragon key lies on the `$` in the north-east room.
+2. It opens the `Q` door to the north-west room, where the dragon (`o`) is.
+3. The dragon drops the skull key (`'boss_drops'`).
+4. That opens the chest in the same room, `['CHEST:SKULLKEY', 'HEARTSTONE']`.
+
+The chest makes sure the party cannot run past the dragon and take the Heartstone.
+The build does not check that a key can be reached before its door or chest: take
+care that it is not behind the door it opens.
+
 ## Triggers
 
-`triggers` has one entry for each `S`, `_`, `T` and `W` square, in reading
+`triggers` has one entry for each `S`, `_`, `!`, `T` and `W` square, in reading
 order (top to bottom, left to right). An entry is one action, or a list of
 actions that all happen together, in order.
 
@@ -174,6 +225,8 @@ actions that all happen together, in order.
 | `('close', g)` | closes gate `g` (nothing if already closed) |
 | `('tele', n)` | moves the party to the n-th `*` on this level |
 | `('msg', 'LINE ONE', 'LINE TWO')` | shows two lines of text |
+| `('arrow', n)` | an arrow hits a hero in front for n/2 to 1.5 n, less armour (n: 1-100) |
+| `('poison', n)` | gas: every hero loses n HP, 1 every 2 seconds (n: 1-255) |
 
 - Gates are numbered by the `H` squares in reading order, from 0. `g` can be
   one number or a list: `('close', [0, 1, 2])`.
@@ -189,8 +242,36 @@ Examples:
 [('open', 1), ('close', 0)]                     # plate: opens the way ahead, shuts the way back
 ('close', [0, 1, 2])                            # reset switch for a plate puzzle
 [('close', 0), ('tele', 2)]                     # shuts a gate and moves the party
-('msg', 'THE GUARDIAN', 'NEVER SLEEPS.')          # an inscription
+('msg', 'THE GUARDIAN NEVER SLEEPS.',            # an inscription
+        'ONLY THE DRAGON KEY OPENS ITS DOOR.')
 ```
+
+### Traps
+
+```python
+('arrow', 12)                       # on a plate _ (fires each time) or hidden ! (once)
+[('arrow', 12), ('close', 0)]       # an ambush: the gate shuts as well
+```
+
+- An arrow can be dodged, with a chance of 2 in 100 for each point of DEX. When
+  both heroes in front are dead it goes for the back row.
+- Poison does not kill: it stops at 1 HP. Until it wears off the hero's HP is green
+  and does not come back by itself. A red vial, a healing spell or a new level cures one hero, a
+  shrine everyone. A second dose does not add to the first; the larger one counts.
+- A plate looks the same whether it is a trap or part of a puzzle.
+- Random dungeons have no traps.
+
+The traps there are now:
+
+| Level | Column, row | Trap |
+|---|---|---|
+| 3 | 18, 14 | plate, arrow 10 |
+| 5 | 11, 10 | plate, poison 15 |
+| 7 | 10, 8 | hidden, arrow 14 |
+| 9 | 9, 3 | hidden, poison 20 |
+| 10 | 18, 9 | plate, arrow 18 |
+| 11 | 10, 8 | plate, arrow 20 |
+| 11 | 18, 9 | hidden, poison 25 |
 
 ### A plate puzzle
 
@@ -233,7 +314,7 @@ The maps are in banked RAM, about 400 bytes a level. What else there is a limit 
 
 | Thing | Limit | Cost in low memory |
 |---|---|---|
-| items (each item in a pile or chest, and each chest lock) | 144 in the whole game (`NOBJ` less 16 for dropping) | |
+| items (each item in a pile or chest, each chest lock, and what the boss drops) | 144 in the whole game (`NOBJ` less 16 for dropping) | |
 | monsters | 200 in the whole game (`NMON`), 32 on a level (`LVMON`) | |
 | doors and gates | | 1 byte for every level, for each one more on the level with the most |
 | trigger actions | | 6 bytes each |
@@ -243,3 +324,7 @@ The maps are in banked RAM, about 400 bytes a level. What else there is a limit 
 `NOBJ`, `NMON` and `LVMON` are in `src\main.asm`. The build stops with a message when
 there is too much of something. At the end it prints how much low memory is free and
 the last bank the data reaches; 62 is the last it can have.
+
+On 23 December 2026 the 12 levels had 59 of the 144 items and 142 of the 200 monsters,
+with 5.3K of low memory and 11.9K of banked RAM free. Pictures of new monsters and items,
+and more levels, all come out of those 11.9K.

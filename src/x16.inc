@@ -12,8 +12,9 @@
 ;   bank 1     screens, the level map (selected nearly always)
 ;   bank 2     map tiles, font, glyphs
 ;   bank 3 on  the 3D view: rays, textures, drawing code (gen\cast.asm); then
-;              the monsters' and items' pictures, levels, songs, splash colours (gen\datadir.asm)
-;   bank 63    the saved game on its way to and from the SD card
+;              the monsters' and items' pictures, levels, songs (gen\datadir.asm)
+;   bank 63    the saved game on its way to and from the SD card; before the
+;              game starts, the title music and splash colours (TITLE.BIN)
 ;   bank 64 on the recorded sounds, on a machine with 1 MB (DDSOUND.BIN)
 
 RAM_BANK = $00
@@ -23,7 +24,7 @@ MAIN_BANK = 1
 DATA2_BANK = 2
 SAVE_BANK = 63
 SND_BANK = 64
-KEYS    = $b800                 ; test builds: the key script, in the same bank
+KEYS    = $be00                 ; test builds: the key script, at the end of that bank
 
 ; bank 1
 SCREEN  = $a000                 ; game screen (only text rows 17-24 are shown)
@@ -78,6 +79,8 @@ V_TEXT  = $1a000                ; layer 1 map, 64x32
 V_FONT  = $1b000                ; 1bpp
 V_SPR   = $10000                ; the monsters and items in view (things.asm)
 V_SPRSET = $5000                ;   and set B this much further on
+V_BOSS  = $1b800                ; the rest of a boss up close (boss.asm): 5K
+V_BOSSSET = $1400               ;   and set B this much further on
 V_PSG   = $1f9c0
 V_PAL   = $1fa00
 V_SPRATTR = $1fc00

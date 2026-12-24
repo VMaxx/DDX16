@@ -24,7 +24,7 @@ hi_mp   .byte 0, 0, 10, 40
 hi_str  .byte 14, 16, 10, 6
 hi_dex  .byte 10, 8, 16, 9
 hi_wis  .byte 3, 2, 6, 16
-hi_weapon .byte 2, 4, 6, 5
+hi_weapon .byte 1, 1, 23, 24       ; dagger, dagger, sling, wand: better ones are found
 class_lo .byte <c_fighter, <c_barb, <c_ranger, <c_mage
 class_hi .byte >c_fighter, >c_barb, >c_ranger, >c_mage
 c_fighter .null "FIGHTER"
@@ -40,11 +40,11 @@ pack_init .byte 7, 8, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0
 ; ---------------------------------------------------------------------------
 ; items
 ; one entry per item in ITEMS (tools\build_data.py), in the same order
-;          -  DAG SWD AXE MAC STF BOW TOR APL BRD WAT IKY GKY SKY RED BLU LEA CHN HRT CHS OPN LIF
-it_kind .byte 0,  1,  1,  1,  1,  1,  2,  9,  4,  4,  5,  6,  6,  6,  7,  8,  3,  3, 10, 12, 13, 11
-it_val  .byte 0,  4,  7, 10,  6,  3,  6,255, 40, 90,100,  1,  2,  3, 35, 25,  2,  4,  0,  0,  0,  0
-it_nlo  .byte <s_none,<i1,<i2,<i3,<i4,<i5,<i6,<i7,<i8,<i9,<i10,<i11,<i12,<i13,<i14,<i15,<i16,<i17,<i18,<i19,<i20,<i21
-it_nhi  .byte >s_none,>i1,>i2,>i3,>i4,>i5,>i6,>i7,>i8,>i9,>i10,>i11,>i12,>i13,>i14,>i15,>i16,>i17,>i18,>i19,>i20,>i21
+;          -  DAG SWD AXE MAC STF BOW TOR APL BRD WAT IKY GKY SKY RED BLU LEA CHN HRT CHS OPN LIF DKY SLG WND
+it_kind .byte 0,  1,  1,  1,  1,  1,  2,  9,  4,  4,  5,  6,  6,  6,  7,  8,  3,  3, 10, 12, 13, 11,  6,  2,  2
+it_val  .byte 0,  4,  7, 10,  6,  3,  6,255, 40, 90,100,  1,  2,  0, 35, 25,  2,  4,  0,  0,  0,  0,  3,  4,  3    ; (a key: the door it opens)
+it_nlo  .byte <s_none,<i1,<i2,<i3,<i4,<i5,<i6,<i7,<i8,<i9,<i10,<i11,<i12,<i13,<i14,<i15,<i16,<i17,<i18,<i19,<i20,<i21,<i22,<i23,<i24
+it_nhi  .byte >s_none,>i1,>i2,>i3,>i4,>i5,>i6,>i7,>i8,>i9,>i10,>i11,>i12,>i13,>i14,>i15,>i16,>i17,>i18,>i19,>i20,>i21,>i22,>i23,>i24
 s_none  .null "-"
 i1      .null "DAGGER"
 i2      .null "SWORD"
@@ -67,6 +67,9 @@ i18     .null "HEARTSTONE"
 i19     .null "CHEST"
 i20     .null "OPEN CHEST"
 i21     .null "SCROLL"
+i22     .null "DRAGON KEY"
+i23     .null "SLING"
+i24     .null "WAND"
 kind_nlo .byte <s_none,<k1,<k2,<k3,<k4,<k5,<k6,<k7,<k8,<k9,<k10,<k11
 kind_nhi .byte >s_none,>k1,>k2,>k3,>k4,>k5,>k6,>k7,>k8,>k9,>k10,>k11
 k1      .null "WEAPON"
@@ -103,15 +106,15 @@ sp7     .null "NOURISH"
 
 ; ---------------------------------------------------------------------------
 ; sound effects: STEP BUMP SWING HIT HURT SPELL DOOR PICK DIE TELE CLICK,
-; SWITCH LOCKED CHLOCK CHEST GATE UNLOCK DROP FOUNT SHRINE
-; 20 built-in effects (SFX_ in main.asm), then the monsters' attack sounds
+; SWITCH LOCKED CHLOCK CHEST GATE UNLOCK DROP FOUNT SHRINE ARROW GAS
+; 22 built-in effects (SFX_ in main.asm), then the monsters' attack sounds
 ; (SFX_MON on, from the "sound:" lines in monsters\*.txt: gen\monsters.asm)
-SFX_MON = 20
-sfx_f   .byte $06,$03,$30,$10,$08,$10,$04,$28,$14,$08,$40,$40,$03,$03,$04,$04,$04,$04,$28,$10, msfx_f
-sfx_wv  .byte $80,$80,$80,$80,$20,$10,$40,$10,$20,$10,$40,$40,$80,$80,$40,$40,$40,$40,$10,$10, msfx_wv
-sfx_ad  .byte $03,$05,$06,$08,$08,$28,$0a,$06,$0c,$2a,$02,$02,$05,$05,$0a,$0a,$0a,$0a,$06,$28, msfx_ad
-sfx_dur .byte 3,6,8,8,12,30,20,8,40,40,3,3,6,6,20,20,20,20,8,30, msfx_dur
-sfx_sw  .byte $00,$00,$fa,$fe,$ff,$02,$00,$04,$ff,$03,$00,$00,$00,$00,$00,$00,$00,$00,$04,$02, msfx_sw
+SFX_MON = 22
+sfx_f   .byte $06,$03,$30,$10,$08,$10,$04,$28,$14,$08,$40,$40,$03,$03,$04,$04,$04,$04,$28,$10,$50,$1c, msfx_f
+sfx_wv  .byte $80,$80,$80,$80,$20,$10,$40,$10,$20,$10,$40,$40,$80,$80,$40,$40,$40,$40,$10,$10,$80,$80, msfx_wv
+sfx_ad  .byte $03,$05,$06,$08,$08,$28,$0a,$06,$0c,$2a,$02,$02,$05,$05,$0a,$0a,$0a,$0a,$06,$28,$05,$0b, msfx_ad
+sfx_dur .byte 3,6,8,8,12,30,20,8,40,40,3,3,6,6,20,20,20,20,8,30,8,40, msfx_dur
+sfx_sw  .byte $00,$00,$fa,$fe,$ff,$02,$00,$04,$ff,$03,$00,$00,$00,$00,$00,$00,$00,$00,$04,$02,$f8,$00, msfx_sw
 
 ; ---------------------------------------------------------------------------
 ; messages
@@ -152,6 +155,9 @@ s_thirsty   .null "THE PARTY IS PARCHED!"
 s_dies      .null " HAS DIED!"
 s_hits      .null " HITS "
 s_for       .null " FOR "
+s_arrow     .null "AN ARROW HITS "
+s_dodge     .null " DODGES AN ARROW!"
+s_gas       .null "POISON GAS! USE RED VIALS OR A SHRINE."
             .fill (* & $ff) > $100 - 23 ? $100 - (* & $ff) : 0  ; keep the three on one page
 s_right     .null " RIGHT>"
 s_behind    .null " BEHIND"

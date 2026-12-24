@@ -36,7 +36,8 @@ enter_level
         jsr seed_level
         jmp _done
 _old    jsr restore_level
-_done   jsr set_levers
+_done   jsr boss_level          ; (boss.asm)
+        jsr set_levers
         jsr list_monsters
         lda #1
         sta mmforce

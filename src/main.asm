@@ -78,6 +78,9 @@ SFX_UNLOCK = 16
 SFX_DROP  = 17
 SFX_FOUNT = 18
 SFX_SHRINE = 19
+SFX_ARROW = 20                  ; the traps
+SFX_GAS  = 21
+SFX_DEATH = 48                  ; + monster type - 1: its death, only as a recording
 
 ; ---------------------------------------------------------------------------
 ; zero page: $22-$7f and $a9-$ff are free on the X16 (no BASIC, no maths library)
@@ -429,6 +432,7 @@ k_rest  lda #1
 ; ---------------------------------------------------------------------------
         .include "render.asm"
         .include "things.asm"
+        .include "boss.asm"
         .include "game.asm"
         .include "ui.asm"
         .include "music.asm"
@@ -578,6 +582,8 @@ p_water .fill 1
 p_light .fill 1
 p_ward  .fill 1
 p_caster .fill 1
+h_pois  .fill 4                 ; HP the poison still takes
+ht_done .fill NHID + 1          ; hidden traps that have gone off
 LVX_RD  = 4 + NLEV * 128        ; (a random dungeon needs more: random.asm)
 lv_expl .fill LVX_TOTAL > LVX_RD ? LVX_TOTAL : LVX_RD ; explored bits of seeable cells, level by level
                                 ; (last: a save ends after the deepest visited)

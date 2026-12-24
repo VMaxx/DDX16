@@ -8,7 +8,7 @@
 
 SV_DATA = $a004
         .cerror state_end - state_start + 256 > KEYS - SV_DATA, "the save is too long"
-SV_VER  = 1                     ; and 2 for a random dungeon
+SV_VER  = 3                     ; and 4 for a random dungeon
 
         .enc "none"
 sv_name .text "@:DDSAVE"        ; @: replaces the old file

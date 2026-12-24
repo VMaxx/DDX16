@@ -14,6 +14,7 @@
 ;           clear it;
 ; The pictures come from tools\build_art.py.
 
+NSPR    = NSLOT + 3               ; sprites: a boss up close takes 4
 NSLOT   = 15                    ; 0-2 monsters: ahead, left, right. 3-5 items:
                                 ; left, ahead, right, 6-8 the second of a pile;
                                 ; at a chest 6-14 are up to 3 items before it
@@ -32,7 +33,7 @@ draw_things
         clc
         adc #8
         tax
-        cpx #NSLOT * 8
+        cpx #NSPR * 8
         bne -
         jsr find_monsters
         jsr find_items
@@ -422,8 +423,10 @@ is_chest                        ; Z = 1 if item A is a chest
 ; slot X: its picture into its place in the hidden sprite set, its attributes
 ; into sprattr
 draw_slot
-        lda s_pic,x
-        tay                     ; Y = picture
+        jsr boss_check          ; (boss.asm)
+        bcc +
+        jmp draw_boss
++       tay                     ; Y = picture
         stz th_xh
         lda pic_x,y             ; left edge
         bpl +
@@ -517,7 +520,12 @@ draw_slot
         sta RAM_BANK
         ldx th_d
         lda th_wall,x
-        sta th_lim
+        cpy #PIC_BOSS
+        bcc +
+        cpy #(PIC_BOSS + 4) & $ff
+        bcs +
+        lda boss_wall,x
++       sta th_lim
         lda th_step
         ora #V_SPR >> 16
         sta VERA_H

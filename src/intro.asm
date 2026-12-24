@@ -3,7 +3,9 @@
 ; ===========================================================================
 ; The picture (SPLASH.BIN, 320x240 in 256 colours) is loaded straight into
 ; video memory behind the credits. It covers the game's tiles and sprites,
-; so video_init runs again afterwards.
+; so video_init runs again afterwards. The title music and the picture's
+; colours (TITLE.BIN) are only needed here: they are loaded into the bank
+; that saving uses later on. Without that file there is no music or picture.
 
 CREDITS = 200                   ; the credits stay at least this long, in 1/50 s
 
@@ -14,6 +16,16 @@ intro
         lda #>page_credits
         sta ptr0+1
         jsr draw_page
+        lda #SAVE_BANK
+        sta RAM_BANK
+        lda #ttlnlen
+        ldx #<ttlname
+        ldy #>ttlname
+        jsr SETNAM
+        jsr load_hdrless
+        lda #MAIN_BANK          ; (C is kept)
+        sta RAM_BANK
+        bcs _quiet
         lda #MUS_TITLE
         jsr music_start
         lda frame
@@ -30,7 +42,11 @@ intro
         ldx #0
         ldy #0
         jsr LOAD
-        php
+        bra +
+_quiet  lda frame
+        sta lastframe
+        sec
++       php
         jsr kbflush
 -       jsr getin               ; a key skips the wait
         bne +
@@ -96,6 +112,8 @@ intro_on .byte 0
         .enc "none"
 splname .text "SPLASH.BIN"
 splnlen = * - splname
+ttlname .text "TITLE.BIN"
+ttlnlen = * - ttlname
         .enc "game"
 
 page_credits

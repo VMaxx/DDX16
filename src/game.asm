@@ -44,6 +44,11 @@ new_game                        ; (rd_on is set)
         sta h_xph,x
         sta h_cool,x
         sta h_flash,x
+        sta h_pois,x
+        dex
+        bpl -
+        ldx #NHID
+-       stz ht_done,x
         dex
         bpl -
         ldx #PACKN-1
@@ -78,7 +83,8 @@ new_game                        ; (rd_on is set)
 
         .if TRYLEVEL > 1
 ; a party about as strong as one that got here the long way: heroes of the
-; level's number, with what that brings on average (give_xp), and good gear
+; level's number, with what that brings on average (give_xp), and the weapons
+; and armour there are to find on the levels before it (tools\build_data.py)
 TRYUP = TRYLEVEL - 1
 try_party
         ldx #3
@@ -120,8 +126,13 @@ try_party
         sta h_armor,x
         dex
         bpl -
-        lda #3                  ; axes for the first two
+        .if TRYLEVEL > 4
+        lda #6                  ; the bow
+        sta h_weapon+2
+        .endif
+        lda #TRYW0
         sta h_weapon
+        lda #TRYW1
         sta h_weapon+1
         ldx #PACKN-1
 -       lda _pack,x
@@ -129,7 +140,26 @@ try_party
         dex
         bpl -
         rts
-_armor  .byte 17, 17, 16, 16    ; chainmail, leather
+        .if TRYLEVEL > 10       ; 1 dagger, 2 sword, 3 axe, 4 mace
+TRYW0   = 3
+TRYW1   = 3
+        .elsif TRYLEVEL > 6
+TRYW0   = 3
+TRYW1   = 2
+        .elsif TRYLEVEL > 3
+TRYW0   = 2
+TRYW1   = 4
+        .else
+TRYW0   = 4
+TRYW1   = 1
+        .endif
+        .if TRYLEVEL > 8        ; 16 leathers, 17 chainmail
+_armor  .byte 17, 16, 16, 0
+        .elsif TRYLEVEL > 5
+_armor  .byte 16, 16, 0, 0
+        .else
+_armor  .byte 16, 0, 0, 0
+        .endif
 _pack   .byte 7, 7, 9, 9, 10, 10, 14, 14, 14, 15, 15, 0 ; torches, bread, water, potions
         .endif
 
@@ -349,6 +379,27 @@ enter_cell
         beq _trig
         cmp #T_TELE
         beq _go
+        .if NHID
+        lda rd_on               ; a hidden trap? Each goes off once
+        bne _nohid
+        ldx #NHID-1
+-       lda ht_done,x
+        bne +
+        lda ht_lvl,x
+        cmp p_lvl
+        bne +
+        lda ht_x,x
+        cmp p_x
+        bne +
+        lda ht_y,x
+        cmp p_y
+        bne +
+        inc ht_done,x
+        bra _trig
++       dex
+        bpl -
+_nohid
+        .endif
         jmp show_floor_items
 _trig   lda #SFX_CLICK
         jsr sfx_play
@@ -517,6 +568,7 @@ _shrine ldx #3
         bne +
         lsr
 +       sta h_hp,x
+        stz h_pois,x
         dex
         bpl -
         lda #1
@@ -594,7 +646,9 @@ _do     lda tr_act,x
         beq _tele
         cmp #5
         beq _msg
-        sta tr_k                ; 1 toggle, 2 open, 3 close the gate at a1,a2
+        bcc +
+        jmp trap
++       sta tr_k                ; 1 toggle, 2 open, 3 close the gate at a1,a2
         lda tx
         pha
         lda ty
@@ -939,8 +993,10 @@ tick
 +       lda atk_t               ; an attack picture is showing: back to normal
         beq +
         dec atk_t
+        jsr boss_step           ; (boss.asm) C=1: its next picture
+        bcs _atk
         bne +
-        lda #1
+_atk    lda #1
         sta redraw
 +       jsr mon_update
         lda resting
@@ -1022,7 +1078,18 @@ _h      lda h_hp,x
         cmp h_maxmp,x
         bcs +
         inc h_mp,x
-+       lda secs
++       lda h_pois,x            ; poison: 1 HP every 2 seconds, never the last one,
+        beq _well               ; and no healing by itself
+        lda secs
+        and #1
+        bne _nh
+        dec h_pois,x
+        lda h_hp,x
+        cmp #2
+        bcc _nh
+        dec h_hp,x
+        bra _nh
+_well   lda secs
         and #3
         bne _nh
         lda pflag
@@ -1066,6 +1133,7 @@ hero_damage
         bne +
         lda #0
         sta h_cool,x
+        sta h_pois,x
         jsr mb_clear
         ldx hdx
         jsr mb_hero
@@ -1078,8 +1146,9 @@ hero_damage
 +       ldx hdx
         rts
 
-; X = hero, A = amount
+; X = hero, A = amount; it cures poison too
 heal_hero
+        stz h_pois,x
         clc
         adc h_hp,x
         bcs +
@@ -1302,6 +1371,84 @@ pick_target
         ldx #$ff
 _ok     rts
 
+; ---------------------------------------------------------------------------
+; traps: A = the trigger's action (6 arrow, 7 poison), X = trigger, tr_a1 = how much
+trap    cmp #7
+        beq _gas
+        lda tr_a1,x
+        sta tmp6
+        lda #SFX_ARROW
+        jsr sfx_play
+        jsr pick_target
+        cpx #$ff
+        beq _r
+        stx curhero
+        lda h_dex,x             ; it misses with a chance of twice DEX in 100
+        asl a
+        sta tmp7
+        lda #100
+        jsr rndn
+        cmp tmp7
+        bcs +
+        lda #<s_dodge
+        ldy #>s_dodge
+        jmp hero_msg
++       lda tmp6                ; half of it to one and a half times
+        jsr rndn
+        sta tmp7
+        lda tmp6
+        lsr a
+        sec
+        adc tmp7
+        ldx curhero
+        ldy h_armor,x
+        sec
+        sbc it_val,y
+        beq _one
+        bcs +
+_one    lda #1
++       sta dmg
+        jsr mb_clear
+        lda #<s_arrow
+        ldy #>s_arrow
+        jsr mb_str
+        ldx curhero
+        jsr mb_hero
+        lda #<s_for
+        ldy #>s_for
+        jsr mb_str
+        lda dmg
+        jsr mb_num
+        lda #2
+        sta msgcolor
+        jsr msg_push
+        ldx curhero
+        jsr hero_damage
+        lda #2
+        bra _fl
+_gas    lda tr_a1,x
+        ldx #3
+-       ldy h_hp,x
+        beq +
+        cmp h_pois,x            ; (not less than there is already)
+        bcc +
+        sta h_pois,x
++       dex
+        bpl -
+        lda #SFX_GAS
+        jsr sfx_play
+        lda #5
+        sta msgcolor
+        lda #<s_gas
+        ldy #>s_gas
+        jsr msg
+        lda #5
+_fl     jsr flash
+        lda #1
+        sta hudd
+        stz resting
+_r      rts
+
 ; A = the effect to play, unless monster curmon has its own attack sound
 mon_sound
         ldx curmon
@@ -1310,6 +1457,27 @@ mon_sound
         beq +
         txa
 +       jmp sfx_play
+
+; monster type tmp6 dies: its death recording, or its attack's slower and
+; fading, or the simple sound. Keeps tmp6.
+mon_death
+        sei
+        lda tmp6
+        clc
+        adc #SFX_DEATH - 1
+        tax
+        jsr smp_play
+        bcs _ok
+        ldy tmp6
+        ldx mt_sfx,y
+        beq _plain
+        jsr smp_play
+        bcc _plain
+        jsr smp_dying
+_ok     cli
+        rts
+_plain  lda #SFX_DIE
+        jmp sfx_play            ; (does the cli)
 
 mon_attack
         jsr pick_target
@@ -1321,7 +1489,7 @@ mon_attack
         cmp monvis
         bne +
         sta atk_m
-        lda #16                 ; for 16 frames
+        jsr boss_time           ; A = 16 frames, a boss takes longer
         sta atk_t
         lda #1
         sta redraw
@@ -1609,8 +1777,8 @@ _kill   lda m_type,x
         lda #7
         sta msgcolor
         jsr msg_push
-        lda #SFX_DIE
-        jsr sfx_play
+        jsr mon_death
+        jsr boss_dead           ; (boss.asm; keeps tmp6)
         ldy tmp6
         lda mt_xp,y
         ldx curhero
@@ -1685,7 +1853,7 @@ _up     inc h_lvl,x
         sta msgcolor
         jsr msg_push
         lda #SFX_SPELL
-        jsr sfx_play
+        jsr sfx_next
         lda #1
         sta hudd
 _no     rts

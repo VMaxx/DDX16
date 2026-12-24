@@ -760,8 +760,14 @@ _hl     lda curhero
         ldy #>s_hp
         jsr print
         ldx curhero
-        lda h_hp,x
+        lda h_pois,x            ; green while poisoned
+        beq +
+        lda #5
+        sta pcolor
++       lda h_hp,x
         jsr putnum3
+        lda #15
+        sta pcolor
         lda #47                 ; '/'
         jsr putch
         ldx curhero
@@ -844,14 +850,17 @@ _pad    lda inv_to,x
         cmp #$0d
         beq _exit
         jmp _wait
-_up     lda invsel
-        beq _redraw
-        dec invsel
-        jmp _redraw
+_up     lda invsel              ; past either end: on to the other one
+        bne +
+        lda #PACKN
++       dec a
+        bra _sel
 _dn     lda invsel
-        cmp #PACKN-1
-        bcs _redraw
-        inc invsel
+        inc a
+        cmp #PACKN
+        bcc _sel
+        lda #0
+_sel    sta invsel
         jmp _redraw
 _use    jsr inv_use
         jmp _redraw
