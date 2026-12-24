@@ -5,7 +5,7 @@ A real-time, first-person dungeon crawler for the Commander X16, in 65C02 assemb
 > Far below the ruined keep of Varghul, the Heartstone burns in the Deep Forge.
 > Lead four heroes down through twelve levels of darkness and claim it.
 
-It has 12 levels, 19 kinds of monster, rune magic, chests, levers and gates, an
+It has 12 levels, 19 kinds of monster and a dragon, rune magic, chests, levers and gates, an
 auto-map and saved games. Win it, and it makes new random dungeons. It is the X16
 version of DarkDelve 64, a Commodore 64 cartridge game. The code was written by
 Claude, an AI, working with the game's designer.
@@ -27,6 +27,9 @@ The finished game is in `game`; nothing needs to be built.
 | `DARKDELVE.PRG` | the program |
 | `DDDATA.BIN` | everything that lives in banked RAM |
 | `SPLASH.BIN` | the splash picture |
+| `TITLE.BIN` | the title music and the splash picture's colours |
+| `BOSS.BIN` | the dragon's pictures, loaded on level 12 |
+| `BOSSOUT.BIN` | the monsters they take the place of there, for the way out |
 | `DDSOUND.BIN` | the recorded sounds, for a machine with 1 MB (optional) |
 | `AUTOBOOT.X16` | the program again, under the name the X16 starts by itself |
 
@@ -54,7 +57,7 @@ taken: it opens the random dungeons.
 | `A` / `D` | step left / right |
 | `Q` / `E`, cursor left/right | turn left / right |
 | `SPACE` | open or close a door, pull a lever, drink, pray at a shrine, read |
-| `1`-`4` | a hero attacks the square ahead (3 and 4 need a bow, or the hero in front of them to be dead) |
+| `1`-`4` | a hero attacks the square ahead (3 and 4 need a sling, bow or wand, or the hero in front of them to be dead) |
 | `F1` `F3` `F5` `F7` | choose the caster (hero 1-4) |
 | `Z X C V B N` | runes: Ember, Tide, Stone, Gale, Dawn, Mend |
 | `RETURN` / `DEL` | cast the spell / clear the runes |
@@ -65,6 +68,10 @@ taken: it opens the random dungeons.
 | `H` | help and the list of spells |
 
 Walk into stairs to use them.
+
+Watch your step: some plates in the floor set off arrows or poison gas, and a few traps
+cannot be seen. Poisoned heroes have green HP, which does not heal by itself: use a red
+vial, a healing spell or a shrine.
 
 A SNES controller in port 1 works too (in the emulator: `-joy1`):
 
@@ -141,7 +148,7 @@ party in every build.
 - Each level has food, water, a torch, a red vial, one more item and a chest
   (`RD_GEAR` in `tools\build_data.py` has what it may hold), 9 to 12 monsters (2
   more guard the Heartstone), up to 8 doors, perhaps a fountain, a shrine and
-  false walls. There are no locked doors, gates, levers, pits or teleporters.
+  false walls. There are no locked doors, gates, levers, pits, traps or teleporters.
 - After a change to the generator, the monsters' order or xp, `RD_GEAR` or the
   number of levels, a dungeon comes out differently: raise `RD_VER` in
   `src\random.asm`, and saves of older random dungeons are refused.
@@ -161,7 +168,9 @@ plays them:
   envelopes done in software.
 - **Music**: see below.
 - **Splash**: `splash.jpg` as a 320x240 bitmap (`tools\build_splash.py`),
-  loaded straight into video memory behind the credits (`src\intro.asm`).
+  loaded straight into video memory behind the credits (`src\intro.asm`). Its
+  colours and the title music are in `TITLE.BIN`. They are loaded into the bank that
+  saving uses later, so they take no memory from the game.
 - **Walking pace**: a step or turn takes at least 12/50 s, as long as the C64
   needs to draw the view (`STEP_TIME` in `src\main.asm`; more is slower).
 - **Speed**: the X16 has 60 frames a second; every 6th is skipped, so the
@@ -201,7 +210,8 @@ closed (the first gate, if it works several; `set_levers` in `src\game.asm`).
   it, at worst about 110 ms (in the emulator, 8 MHz). Two pictures are kept in video memory and
   swapped, so a new view appears all at once.
 - **Memory**: the view uses 42 banks of the banked RAM. The game as a whole
-  needs the X16's standard 512K; only the recorded sounds go beyond that.
+  needs the X16's standard 512K, of which about 11K is free for more data; only
+  the recorded sounds go beyond that.
 
 ## Walls and floors
 
@@ -260,8 +270,17 @@ which **writes over** what you painted there.
 
 A new monster (`monsters\NN_name.txt`) without a PNG file gets the C64 picture
 from its text file. The pictures of the others in `monsters\*.txt` have no
-effect here. About 4K of the first 512K is left, which may not be enough for one
-more monster; the build stops if it is not.
+effect here. About 11K of the first 512K is left, enough for two more monsters of
+average size; the build prints what is left, and stops if it is not enough.
+
+**The boss** is a monster whose PNG file is 384x96: four boxes of 96x96, standing
+and three pictures of its attack. The build makes the smaller ones for 2 and 3
+squares away. Up close it is four sprites side by side (`src\boss.asm`). Its
+pictures are only in memory on its own level, in the place of monsters that level
+does not have; they come from `BOSS.BIN`, and `BOSSOUT.BIN` puts the others back. So
+it takes none of the 11K. There can be one boss, on one level, and it is never in the
+random dungeons. `'boss_drops'` in its level (`tools\build_data.py`) is what it
+leaves behind when it dies.
 
 `src\things.asm` draws them. It shows the nearest monster and items ahead, to
 the left and to the right, up to 3 squares away, and leaves out the columns
@@ -286,7 +305,7 @@ start it by hand, add `-ram 1024`.
   `gate = chain-mechanism-rattle.wav`. That file lists all the effects: `step`,
   `bump`, `swing`, `hit`, `hurt`, `spell`, `door`, `pick`, `die`, `tele`,
   `click`, `switch`, `locked`, `lockedchest`, `openchest`, `gate`, `unlock`,
-  `drop`, `fountain`, `shrine`. The build names any WAV that is not used.
+  `drop`, `fountain`, `shrine`, `arrow`, `gas` (the traps). The build names any WAV that is not used.
 - Any uncompressed WAV will do (8 to 32 bit, mono or stereo, any rate).
   `tools\build_sound.py` makes it 8 bit mono at 16 kHz and equally loud, and
   cuts silence off the ends. For a quieter one put a volume in `names.txt`:
@@ -295,7 +314,13 @@ start it by hand, add `-ram 1024`.
   build prints the rate and the room taken.
 - One recording plays at a time: a new one cuts off the last, so a `step.wav`
   would cut off a spell. Only a gate waits for the switch, and a door or chest for
-  its lock (`sfx_next`).
+  its lock, and a new level for the death that brought it (`sfx_next`).
+- **Death sounds:** `rat_death.wav`, or in `names.txt` a line such as
+  `demon_death, troll_death = roar.wav`; a file with several uses is stored only
+  once. A monster without one plays its attack sound at 70% speed (`DYING` in
+  `build_sound.py`), fading out within 1.3 seconds (`FADE_LEN` in `src\x16.asm`).
+  When room gets short, the deaths go down to 12 or 8 kHz before the rest does.
+  With 512K every death has the same simple sound.
 - An attack sound should not be longer than the time between two attacks,
   `speed:` / 50 seconds or a little more.
 - `tools\make_sounds.py` made a first set: the monsters, `door`, `openchest` and
@@ -359,13 +384,13 @@ from OpenGameArt ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 Pictures: nearly all were made with AI tools, then most were edited by hand.
 
-- [Sprite AI](https://www.sprite-ai.art/): rat, spider, imp, bat, beetle, zombie,
-  fungoid, serpent, demon and troll.
+- [Sprite AI](https://www.sprite-ai.art/): rat, spider, imp, golem, bat, beetle, zombie,
+  fungoid, serpent, gargoyle, demon, troll, shade, the dragon
+  and the dragon key.
 - Google's generative AI (Nano Banana in Gemini): slime, skeleton, wraith, ice goblin, ice lice and ice
   mosquito; the walls, floor, ceiling, doors, gate, stairs, switches, fountain,
   shrine and teleporter; and the splash picture.
-- Drawn by hand by the game's designer: shade.
 - Skull key: put together by the game's designer from two pictures on rawpixel.com, a
   [skull](https://www.rawpixel.com/image/2301019) drawn by D.K. Winter (public
   domain) and a [key](https://www.rawpixel.com/image/7739759) from the Cooper Hewitt museum (CC0).
-- Claude: golem, gargoyle, the wall inscription and most of the items.
+- Claude: the wall inscription and most of the items.
