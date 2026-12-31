@@ -3,8 +3,9 @@
 ; ===========================================================================
 ; Layer 0 is the 3D view (cast.asm) and the auto-map: 8x8 tiles in 8 bits a
 ; pixel. The palette (tools\build_cast.py):
-;   16n+3 C64 colour n (text and map)   16n+4, 16n+5 monsters and items
-;   0 black               the other 192: the view, 32 colours in 6 shades
+;   16n+3 C64 colour n (text and map)   0 black
+;   from 1 on: the view, 32 colours in 6 shades, equal ones only once;
+;   then 80 for the monsters and items (tools\build_art.py)
 ; Layer 1 is text; its colours are the same entries, n*16+3.
 
 vaddr   .macro                  ; set the VERA address, step 1
@@ -369,6 +370,11 @@ _done   ldy #0
 ; the frame interrupt, at the start of the vertical blank (60 times a second)
 irq     lda VERA_CTRL
         pha
+        lda #4                  ; (glide.asm: VERA may be in the middle of a floor)
+        sta VERA_CTRL
+        lda FX_CTRL
+        pha
+        stz FX_CTRL
         stz VERA_CTRL
         lda VERA_L
         pha
@@ -427,6 +433,10 @@ _nodraw dec ntscc               ; the game runs at 50 ticks a second
         sta VERA_M
         pla
         sta VERA_L
+        lda #4
+        sta VERA_CTRL
+        pla
+        sta FX_CTRL
         pla
         sta VERA_CTRL
         jmp (oldirq)            ; keyboard and joystick, end of interrupt

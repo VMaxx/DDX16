@@ -48,6 +48,16 @@ cast_view
         sta pal_new
         jsr cast_grid
         stz anim_on
+        lda gl_colh             ; after a glide: colh had other uses, and all of the
+        beq _known              ; floor is to be restored, in both sets
+        stz gl_colh
+        lda #64
+        ldx #0
+-       sta colh,x
+        sta colh + 128,x
+        inx
+        bne -
+_known
         lda #<colh
         sta chp
         lda #>colh
@@ -270,6 +280,20 @@ _arch   lda sp_near,x           ; open door or gate: on top of what is behind it
         sta cq
         lda sp_far,x
         sta cx
+        jsr cast_arch
+        jmp _over
+
+_next   inc ccol
+        lda ccol
+        cmp #192
+        beq +
+        jmp _col
++       lda #MAIN_BANK
+        sta RAM_BANK
+        rts
+
+; an open door in column ccol: cq = drawing routine, cx = its column
+cast_arch
         lda #OPEN_TEX
         sta ctex
         ldy cq
@@ -279,8 +303,14 @@ _arch   lda sp_near,x           ; open door or gate: on top of what is behind it
         jsr cast_addr
         ldx cq
         ldy ctex
-        jsr tex_col
-        php                     ; VERA leaves out the bytes that are 0: the opening
+        lda cx                  ; (glide.asm: bit 7 for tex_half)
+        bpl +
+        and #$7f
+        sta cx
+        jsr tex_half
+        bra ++
++       jsr tex_col
++       php                     ; VERA leaves out the bytes that are 0: the opening
         sei                     ; (not for what the interrupt writes)
         lda #4
         sta VERA_CTRL
@@ -293,15 +323,6 @@ _arch   lda sp_near,x           ; open door or gate: on top of what is behind it
         stz FX_CTRL
         stz VERA_CTRL
         plp
-        jmp _over
-
-_next   inc ccol
-        lda ccol
-        cmp #192
-        beq +
-        jmp _col
-+       lda #MAIN_BANK
-        sta RAM_BANK
         rts
 
 ; X = drawing routine, Y = texture, cx = its column: gets that into tbuf
@@ -319,11 +340,12 @@ tex_col
         clc
         adc #MIP_BANK
         cmp csrc
-        bne +
+        bne _load
         cpx csrc+1
         beq _have
-+       sta csrc
+_load   sta csrc
         stx csrc+1
+        and #$7f
         sta RAM_BANK
         .for r := 0, r < 32, r += 1
         lda $a000 + r * 256,x
@@ -346,6 +368,19 @@ _full   tya
         sta TBUF + r
         .next
 _have   rts
+
+; the same with every other line of a big texture, for a routine for small ones
+; (they are 128 bytes apart, the lines of the small textures 256)
+tex_half
+        tya
+        clc
+        adc #TEX_BANK + $80
+        ldx cx
+        cmp csrc
+        bne tex_col._load
+        cpx csrc+1
+        bne tex_col._load
+        rts
 
 tex_draw                        ; and draws it
         ldx cq
@@ -415,12 +450,12 @@ _end    rts
 cast_grid
         ldy fy                  ; one step ahead and one to the right on the map
         ldx fx
-        jsr _delta
+        jsr cast_delta
         sta cgf
         stx cgf+1
         ldy ry
         ldx rx
-        jsr _delta
+        jsr cast_delta
         sta cgr
         stx cgr+1
         ldx p_x
@@ -464,16 +499,8 @@ _row    ldx cgd                 ; from the party's column to the left end
         inc cgn
         ldx cgi
 _sq     lda (cgp)               ; (squares off the map are behind its walls:
-        tay                     ; whatever is read there is never looked at)
-        and #$0f
-        cmp #T_LOCKED
-        beq _lock
-        cmp #T_SWITCH
-        beq _lever
-        ora anim                ; 16 every other half second
-        tay
-        lda cg_kind,y
-_put    sta cgrid,x
+        jsr cell_kind           ; whatever is read there is never looked at)
+        sta cgrid,x
         inx
         lda cgp
         clc
@@ -499,6 +526,19 @@ _put    sta cgrid,x
 _end    lda #$ff                ; the end of a ray
         sta cgrid+GEND
         rts
+
+; A = byte of the map: what the view makes of it, see KIND in build_cast.py (X is kept)
+cell_kind
+        tay
+        and #$0f
+        cmp #T_LOCKED
+        beq _lock
+        cmp #T_SWITCH
+        beq _lever
+        ora anim                ; 16 every other half second
+        tay
+        lda cg_kind,y
+        rts
 _lock   tya                     ; the lock has its key's colour
         lsr a
         lsr a
@@ -507,15 +547,17 @@ _lock   tya                     ; the lock has its key's colour
         and #3
         clc
         adc #$81
-        bra _put
+        rts
 _lever  tya
         and #F_UP
         beq +
         lda #$8c                ; the lever is up
-        bra _put
+        rts
 +       lda #$88
-        bra _put
-_delta  tya                     ; XA = Y * 32 + X, for steps of -1, 0, 1
+        rts
+
+cast_delta
+        tya                     ; XA = Y * 32 + X, for steps of -1, 0, 1
         bmi _up
         beq _flat
         lda #32

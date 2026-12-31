@@ -999,6 +999,7 @@ tick
 _atk    lda #1
         sta redraw
 +       jsr mon_update
+        jsr mark_attackers      ; (render.asm)
         lda resting
         beq +
         lda secc
@@ -1206,6 +1207,8 @@ _end    rts
 
 ; list the current level's monster slots in lvmon
 list_monsters
+        jsr ma_clear            ; (render.asm)
+        stz ma_mask
         ldy #0
         ldx #NMON-1
 -       lda m_type,x
@@ -1485,6 +1488,7 @@ mon_attack
         bne +
         rts
 +       stx curhero
+        jsr mark_attack         ; a red dot on the map (render.asm)
         lda curmon              ; the one in front shows its attack picture
         cmp monvis
         bne +

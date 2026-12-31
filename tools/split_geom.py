@@ -26,6 +26,17 @@ assert len(mm) == 128 and low.count('row40') == 2, len(mm)
 # the others are the greys of the text colours (n * 16 + 3)
 px = (0, 11 * 16 + 3, 12 * 16 + 3, 3)
 tiles = [px[(b >> s) & 3] for b in mm for s in (6, 4, 2, 0) for _ in (0, 1)]
+# an attacking monster: tile 0 (squares not seen yet use VT_BLANK), in the red of
+# build_cast.py's ALERT
+DOT = ['........',
+       '..XXXX..',
+       '.XXXXXX.',
+       '.XXXXXX.',
+       '.XXXXXX.',
+       '.XXXXXX.',
+       '..XXXX..',
+       '........']
+tiles[:64] = [255 if c == 'X' else 0 for r in DOT for c in r]
 # the party: tiles 12-15, facing north, east, south and west
 ARROW = ['...XX...',
          '..XXXX..',

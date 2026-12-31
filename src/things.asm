@@ -20,24 +20,13 @@ NSLOT   = 15                    ; 0-2 monsters: ahead, left, right. 3-5 items:
                                 ; at a chest 6-14 are up to 3 items before it
 
 draw_things
-        lda #$ff
+        jsr clear_slots
         sta monvis
-        ldx #NSLOT-1
--       sta s_d,x               ; empty
-        stz s_dy,x
-        dex
-        bpl -
-        ldx #0                  ; all sprites off
--       stz sprattr+6,x
-        txa
-        clc
-        adc #8
-        tax
-        cpx #NSPR * 8
-        bne -
+        jsr clear_sprites
         jsr find_monsters
         jsr find_items
-        stz th_at               ; next sprite: the first is in front
+; the slots, near to far
+draw_slots
         stz th_d
 _d      ldy #0
 _s      ldx s_ord,y
@@ -57,6 +46,26 @@ _s      ldx s_ord,y
         rts
 ; at the same distance, front to back: monsters, items, chests
 s_ord   .byte 0, 1, 2, 12, 13, 14, 9, 10, 11, 6, 7, 8, 3, 4, 5
+
+clear_slots
+        lda #$ff
+        ldx #NSLOT-1
+-       sta s_d,x               ; empty
+        stz s_dy,x
+        dex
+        bpl -
+        rts
+clear_sprites
+        ldx #0                  ; all sprites off
+-       stz sprattr+6,x
+        txa
+        clc
+        adc #8
+        tax
+        cpx #NSPR * 8
+        bne -
+        stz th_at               ; next sprite: the first is in front
+        rts
 
 ; ---------------------------------------------------------------------------
 find_monsters
@@ -290,34 +299,19 @@ _rot    lda tmp0
         ldx th_i
         bcc _next
         ldy th_col
-        lda th_d
-        sta ibest,y
-        lda o_type,x
-        sta s_pic+3,y           ; (the item, for now)
-        lda #0
-        sta s_pic+6,y
-        sta s_pic+9,y
-        sta s_pic+12,y
-        lda th_x
-        sta s_x+3,y
+        jsr pile_new
         bra _next
-_pile   lda s_pic+9,y           ; one more in front, the others move up
-        sta s_pic+12,y
-        lda s_pic+6,y
-        sta s_pic+9,y
-        lda o_type,x
-        sta s_pic+6,y
-        jsr is_chest
-        bne _next
-        lda s_pic+3,y           ; a chest: change places with the first
-        sta s_pic+6,y
-        lda o_type,x
-        sta s_pic+3,y
+_pile   jsr pile_add
 _next   dex
         cpx #$ff
         beq +
         jmp _obj
-+       ldx #2                  ; the slots
++
+        ; (runs on)
+
+; the pictures and places of what pile_new and pile_add have found
+item_slots
+        ldx #2                  ; the slots
 _col    lda ibest,x
         cmp #4
         beq _nextc
@@ -413,6 +407,35 @@ heap_dy .byte 8, 5, 2, 2        ; this much nearer than the chest
         .byte 13, 8, 4, 3
         .byte 10, 6, 3, 2
 
+; item X is the first in column Y, th_d away with its middle at th_x
+pile_new
+        lda th_d
+        sta ibest,y
+        lda o_type,x
+        sta s_pic+3,y           ; (the item, for now)
+        lda #0
+        sta s_pic+6,y
+        sta s_pic+9,y
+        sta s_pic+12,y
+        lda th_x
+        sta s_x+3,y
+        rts
+; one more in front, the others move up
+pile_add
+        lda s_pic+9,y
+        sta s_pic+12,y
+        lda s_pic+6,y
+        sta s_pic+9,y
+        lda o_type,x
+        sta s_pic+6,y
+        jsr is_chest
+        bne +
+        lda s_pic+3,y           ; a chest: change places with the first
+        sta s_pic+6,y
+        lda o_type,x
+        sta s_pic+3,y
++       rts
+
 is_chest                        ; Z = 1 if item A is a chest
         cmp #IT_CHEST
         beq +
@@ -423,7 +446,10 @@ is_chest                        ; Z = 1 if item A is a chest
 ; slot X: its picture into its place in the hidden sprite set, its attributes
 ; into sprattr
 draw_slot
-        jsr boss_check          ; (boss.asm)
+        lda gl_p
+        beq +
+        jmp gl_slot             ; on the way: scaled (glide.asm)
++       jsr boss_check          ; (boss.asm)
         bcc +
         jmp draw_boss
 +       tay                     ; Y = picture
@@ -454,12 +480,40 @@ draw_slot
         phx
         ldx th_at
         sta sprattr+4,x
+        lda pic_w,y
+        sta th_w
+        lda pic_h,y
+        jsr spr_size
+        plx                     ; its video memory
+        lda s_fl,x
+        sta th_fl
+        lda slot_v,x
+        jsr spr_addr
+        lda pic_lo,y            ; the picture
+        sta bgp
+        lda pic_hi,y
+        sta bgp+1
+        lda pic_bank,y
+        sta RAM_BANK
+        ldx th_d
+        lda th_wall,x
+        cpy #PIC_BOSS
+        bcc +
+        cpy #(PIC_BOSS + 4) & $ff
+        bcs +
+        lda boss_wall,x
++       sta th_lim
+        bra draw_cols
+
+; sprite th_at gets the size that th_w columns and A lines fit in: 8, 16, 32
+; or 64 each way. Sets th_sw, th_sh, th_step and keeps Y
+spr_size
+        pha
+        ldx th_at
         stz sprattr+5,x
         lda #$0c                ; in front of the view
         sta sprattr+6,x
-        ; the sprite's size: 8, 16, 32 or 64 each way
-        lda pic_w,y
-        sta th_w
+        lda th_w
         jsr _size
         sta th_sw
         txa
@@ -476,7 +530,7 @@ draw_slot
         asl a
         asl a
         sta gtmp
-        lda pic_h,y
+        pla
         jsr _size
         sta th_sh
         txa
@@ -486,10 +540,23 @@ draw_slot
         ora gtmp
         ldx th_at
         sta sprattr+7,x
-        plx                     ; its video memory
-        lda s_fl,x
-        sta th_fl
-        lda slot_v,x
+        rts
+_size   ldx #0                  ; A -> the sprite size it fits in, X = 0-3
+        cmp #9
+        bcc +
+        inx
+        cmp #17
+        bcc +
+        inx
+        cmp #33
+        bcc +
+        inx
++       lda _sz,x
+        rts
+_sz     .byte 8, 16, 32, 64
+
+; its picture is in page A of the hidden set; on to the next sprite. Keeps Y
+spr_addr
         ldx gback
         beq +
         clc
@@ -512,20 +579,9 @@ draw_slot
         clc
         adc #8
         sta th_at
-        lda pic_lo,y            ; the picture
-        sta bgp
-        lda pic_hi,y
-        sta bgp+1
-        lda pic_bank,y
-        sta RAM_BANK
-        ldx th_d
-        lda th_wall,x
-        cpy #PIC_BOSS
-        bcc +
-        cpy #(PIC_BOSS + 4) & $ff
-        bcs +
-        lda boss_wall,x
-+       sta th_lim
+        rts
+
+draw_cols
         lda th_step
         ora #V_SPR >> 16
         sta VERA_H
@@ -598,20 +654,6 @@ _next   ldy th_c
         lda #MAIN_BANK
         sta RAM_BANK
         rts
-
-_size   ldx #0                  ; A -> the sprite size it fits in, X = 0-3
-        cmp #9
-        bcc +
-        inx
-        cmp #17
-        bcc +
-        inx
-        cmp #33
-        bcc +
-        inx
-+       lda _sz,x
-        rts
-_sz     .byte 8, 16, 32, 64
 
 ; write A (0-64) zeros to VERA
 clear_n eor #$ff                ; 64 - A instructions to jump over

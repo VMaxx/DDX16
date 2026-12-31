@@ -5,7 +5,8 @@
                      reads it by
   pack_data.py DIR   (a folder) splits the assembled program into DARKDELVE.PRG and the
                      banked part, and writes DDDATA.BIN (banks 2 and up),
-                     TITLE.BIN (title music and splash colours) and SPLASH.BIN
+                     TITLE.BIN (title music and splash colours) and SPLASH.BIN (the
+                     splash picture, then the floor for glide.asm)
 """
 import os
 import re
@@ -81,7 +82,7 @@ def make_out(OUT):
     open(os.path.join(OUT, 'AUTOBOOT.X16'), 'wb').write(prg[:low])
     open(os.path.join(OUT, 'DDDATA.BIN'), 'wb').write(data)
     open(os.path.join(OUT, 'TITLE.BIN'), 'wb').write(b''.join(title()))
-    open(os.path.join(OUT, 'SPLASH.BIN'), 'wb').write(open(os.path.join(GEN, 'splash.bin'), 'rb').read())
+    open(os.path.join(OUT, 'SPLASH.BIN'), 'wb').write(b''.join(open(os.path.join(GEN, n), 'rb').read() for n in ('splash.bin', 'glide.bin')))
     for name, src in (('BOSS.BIN', 'boss.bin'), ('BOSSOUT.BIN', 'bossout.bin')):    # (build_art.py)
         if os.path.exists(os.path.join(GEN, src)):
             open(os.path.join(OUT, name), 'wb').write(open(os.path.join(GEN, src), 'rb').read())

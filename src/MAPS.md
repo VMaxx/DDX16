@@ -325,6 +325,6 @@ The maps are in banked RAM, about 400 bytes a level. What else there is a limit 
 there is too much of something. At the end it prints how much low memory is free and
 the last bank the data reaches; 62 is the last it can have.
 
-On 23 December 2026 the 12 levels had 59 of the 144 items and 142 of the 200 monsters,
-with 5.3K of low memory and 11.9K of banked RAM free. Pictures of new monsters and items,
-and more levels, all come out of those 11.9K.
+On 29 December 2026 the 12 levels had 59 of the 144 items and 142 of the 200 monsters,
+with 1.5K of low memory and 11.8K of banked RAM free. Pictures of new monsters and items,
+and more levels, all come out of those 11.8K.

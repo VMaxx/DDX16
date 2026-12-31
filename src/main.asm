@@ -320,6 +320,16 @@ keyq    .fill KEYQ, 0
 
 ; key dispatch -------------------------------------------------------------
 handle_key
+        .if TEST                ; $c0 + n: moves stay at picture n, 0: no more
+        cmp #$c0
+        bcc +
+        cmp #$cc
+        bcs +
+        and #$0f
+        sta gl_hold
+        rts
++
+        .endif
         ldx resting
         beq +
         ldx #0
@@ -346,10 +356,10 @@ handle_key
 keytab  .byte $57,$91,$53,$11,$41,$44,$51,$9d,$45,$1d
         .byte $31,$32,$33,$34,$85,$86,$87,$88
         .byte $5a,$58,$43,$56,$42,$4e,$0d,$14
-        .byte $20,$47,$49,$52,$4b,$4c,$48,KEY_ALL
+        .byte $20,$47,$49,$52,$4b,$4c,$48,KEY_ALL,$50
 NKEYS = * - keytab
 NSTEP = 10                      ; the first ones move or turn the party
-keyaddr = [k_fwd, k_fwd, k_back, k_back, k_sleft, k_sright, k_tleft, k_tleft, k_tright, k_tright, k_atk1, k_atk2, k_atk3, k_atk4, k_c1, k_c2, k_c3, k_c4, k_r1, k_r2, k_r3, k_r4, k_r5, k_r6, cast, clear_runes, interact, do_get, inventory, k_rest, k_save, k_load, help_screen, k_all]
+keyaddr = [k_fwd, k_fwd, k_back, k_back, k_sleft, k_sright, k_tleft, k_tleft, k_tright, k_tright, k_atk1, k_atk2, k_atk3, k_atk4, k_c1, k_c2, k_c3, k_c4, k_r1, k_r2, k_r3, k_r4, k_r5, k_r6, cast, clear_runes, interact, do_get, inventory, k_rest, k_save, k_load, help_screen, k_all, k_glide]
 keylo   .byte <(keyaddr-1)
 keyhi   .byte >(keyaddr-1)
 
@@ -396,6 +406,19 @@ k_all   ldx #0
         cpx #4
         bne -
         rts
+k_glide lda gl_off              ; gliding on or off (glide.asm)
+        eor #1
+        sta gl_off
+        ora gl_none
+        beq +
+        lda #<s_glide0
+        ldy #>s_glide0
+        jmp msg
++       lda #<s_glide1
+        ldy #>s_glide1
+        jmp msg
+s_glide0 .null "GLIDING IS OFF."
+s_glide1 .null "GLIDING IS ON."
 all_n   .byte 0
 all_h   .byte 0
 k_c1    lda #0
@@ -442,6 +465,7 @@ k_rest  lda #1
         .include "save.asm"
         .include "data.asm"
         .include "cast.asm"
+        .include "glide.asm"
         .include "../gen/cast.asm"
         .include "../gen/geom_low.asm"
         .include "../gen/levels.asm"
@@ -456,7 +480,9 @@ bank2   .logical $a000
         .include "../gen/geom_map.asm"
         .include "../gen/glyphs.asm"
         .include "../gen/font.asm"
-        .cerror * > $c000, "bank 2 full"
+        .include "glide2.asm"
+        .include "../gen/glide.asm"
+        .cerror * > $c000, format("bank 2 full: %d too many", * - $c000)
         .endlogical
 bank_end
 
@@ -465,9 +491,9 @@ bank_end
         .virtual low_end
 VIEWBUF .fill 1024              ; the splash colours,
 LEVBUF  = VIEWBUF               ; a level file is loaded here, then unpacked
-colh    .fill 384               ; cast.asm: wall heights in the two views
+cgrid   .fill GEND + 1          ; cast.asm: what is on each square in sight,
+colh    .fill 384               ; wall heights in the two views (cgrid and colh are gm_code too)
 zbuf    .fill 192               ; and in the one being drawn
-cgrid   .fill GEND + 1          ; what is on each square in sight
 cgf     .fill 2
 cgr     .fill 2
 cgi     .fill 1

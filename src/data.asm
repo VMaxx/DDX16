@@ -238,7 +238,7 @@ page_title
         .byte 18, 0, 13
         .null "~ZXCVBN~RUNES~ RETURN~CAST~ DEL~CLEAR"
         .byte 19, 0, 13
-        .null "~K~SAVE~ L~LOAD~ H~HELP AND SPELLS"
+        .null "~K~SAVE~ L~LOAD~ H~HELP~ P~GLIDING"
         .byte 20, 0, 13
         .null "~PAD: B~USE~ A~ATTACK~ Y~PICK UP~ X~REST"
         .byte 21, 0, 13

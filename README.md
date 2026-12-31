@@ -26,7 +26,7 @@ The finished game is in `game`; nothing needs to be built.
 | --- | --- |
 | `DARKDELVE.PRG` | the program |
 | `DDDATA.BIN` | everything that lives in banked RAM |
-| `SPLASH.BIN` | the splash picture |
+| `SPLASH.BIN` | the splash picture, and the floor and ceiling for gliding; with an older one the game does not glide |
 | `TITLE.BIN` | the title music and the splash picture's colours |
 | `BOSS.BIN` | the dragon's pictures, loaded on level 12 |
 | `BOSSOUT.BIN` | the monsters they take the place of there, for the way out |
@@ -66,8 +66,9 @@ taken: it opens the random dungeons.
 | `R` | rest (any key wakes) |
 | `K` / `L` | save / load |
 | `H` | help and the list of spells |
+| `P` | gliding off / on: smooth steps and turns, or straight to the next square |
 
-Walk into stairs to use them.
+Walk into stairs to use them. A red dot on the map is a monster that is attacking you.
 
 Watch your step: some plates in the floor set off arrows or poison gas, and a few traps
 cannot be seen. Poisoned heroes have green HP, which does not heal by itself: use a red
@@ -160,7 +161,8 @@ into copies of the SID registers, all in ordinary RAM. `src\x16.asm` shows and
 plays them:
 
 - **3D view**: textured walls, floor and ceiling, ray cast; see below.
-- **Auto-map**: VERA layer 0, beside the view.
+- **Auto-map**: VERA layer 0, beside the view. A red dot is a monster that is attacking
+  (`mark_attackers` in `src\render.asm`).
 - **Text**: VERA layer 1, copied from the character screen every frame.
 - **Monsters and items**: VERA sprites in 256 colours; see below.
 - **Sound effects**: recordings on a machine with 1 MB, see *Recorded sounds*.
@@ -189,11 +191,25 @@ and a ready-made drawing routine for each height a wall can have. The code and t
 textures here are DarkDelve's own.
 
 Unlike in the demo, the party still moves a square and turns 90 degrees at a time.
-It always stands in the middle of a square, so
+Between moves it stands in the middle of a square, so
 `tools\build_cast.py` works all the rays out beforehand. The game
 (`src\cast.asm`) follows each of the 192 rays to the first solid square and
 draws that column of its texture. The floor and ceiling are a finished picture,
 restored where the walls leave it free.
+
+**Gliding**: each step and turn is shown with pictures on the way (`src\glide.asm`,
+`src\glide2.asm`; tables from `tools\build_glide.py`). `P` switches that off and on.
+The pace is the same either way. For these pictures:
+
+- the rays are worked out on the spot, one for every 2 columns;
+- the floor and ceiling are drawn by VERA's "FX" functions, from 8x8 squares of small
+  tiles in video memory, which makes them coarser than in the still picture;
+- monsters and items are scaled to their distance while they are drawn;
+- which picture is next depends on the time, so a slow one only means fewer of them:
+  about 5 in a move, 4 with several monsters in view (42 and 56 ms each).
+
+It takes no banked RAM beyond the 512K. A real X16 needs VERA firmware with the FX
+functions for it.
 
 As on the C64, the view ends in darkness 3 squares ahead, 2 when half the torch
 is gone and 1 when it is out (`light`, set by `calc_light` in `src\game.asm`).
@@ -202,7 +218,8 @@ A switch is a lever: up while the gate it works is raised, down while it is
 closed (the first gate, if it works several; `set_levers` in `src\game.asm`).
 
 - **Textures** are the PNG files in `art\walls`; see *Walls and floors*.
-- **Colours**: 32 (`RAMPS`, `FIXED`), each in 6 shades of distance. `TINT` is
+- **Colours**: 32 (`RAMPS`, `FIXED`), each in 6 shades of distance. Far shades that look
+  the same on every level share a palette entry, which leaves room for the monsters and items. `TINT` is
   what a level's `colours` look like as stone; `FULL` and `OUT` are how
   bright each distance is with a full torch and a burnt-out one. The view goes
   from one to the other in 7 steps, starting when a quarter of the torch is gone.
@@ -232,7 +249,7 @@ So a change to `wall.png` also shows round the fountain, the levers and so on.
 
 `open_door.png` is an opened door and a raised gate alike. It is drawn over what
 is behind it, leaving out the transparent part, with VERA's transparent writes
-(`_arch` in `src\cast.asm`). A real X16 needs VERA firmware with the "FX"
+(`cast_arch` in `src\cast.asm`). A real X16 needs VERA firmware with the "FX"
 functions for that; an older one would show the opening black.
 
 The fountain, shrine and teleporter move: while one is in view, the game changes
@@ -259,7 +276,7 @@ paint over it in any program and build.
 | Item | on your own square, 1 away, 2 away, 3 away | 64, 32, 16, 16 |
 
 Each picture stands on the last line, in the middle of its box. Use any
-colours: `tools\build_art.py` picks the 32 that suit all the pictures best (they
+colours: `tools\build_art.py` picks the 80 that suit all the pictures best (they
 can also use some of the doors' colours), and darkens the ones further away.
 `gen\art_preview.png` shows them as the game does.
 
@@ -346,7 +363,8 @@ loudness measured first (`tools\music_levels.py`; the results are in
 `.\build.ps1 -Test`, then `tools\test.ps1 -Keys 'SPACE wait:50 SPACE wait:50 SPACE wait:50 W snap'` plays
 keys in the emulator and saves screenshots; `tools\sheet.ps1` puts them on one
 sheet. (The first SPACE skips the credits, the second leaves the splash
-picture, the third starts a game.) `-Wav` records the sound. See the notes at the top of `test.ps1`.
+picture, the third starts a game.) `glide:4` stops every move at its picture 4 (1-9), to
+look at it; `glide:0` ends that. `-Wav` records the sound. See the notes at the top of `test.ps1`.
 
 ## Licence
 

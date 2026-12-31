@@ -1,14 +1,15 @@
 """The monsters' and items' pictures for the game, from the PNG files in art\\.
 
-Picks the 32 palette colours that suit all of them best (they can also use the
+Picks the 80 palette colours that suit all of them best (they can also use the
 doors' and stairs' colours of the 3D view, black and white), darkens the far
 views and writes
   gen\\art.bin          the pictures, column by column: lines to skip, count, a byte a pixel
   gen\\art.asm          where each is, its size and place
-  gen\\art_pal.txt      the 32 colours, for build_cast.py's palettes
+  gen\\art_pal.txt      the 80 colours, for build_cast.py's palettes
   gen\\art_preview.png  all of them in the final colours
 A monster without a PNG file gets its C64 picture (monsters\\*.txt).
 """
+import hashlib
 import os
 import sys
 
@@ -16,12 +17,12 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from artfile import ITEM_BOX, MON_BOX, is_boss, item_files, load, monster_files, write_png    # noqa: E402
-from build_cast import C64, FADE, FIXED, entry, steps                                # noqa: E402
+from build_cast import C64, FADE, FIXED, LEFT, entry, steps                                # noqa: E402
 from spritelib import read_monster                                                   # noqa: E402
 
 GEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'gen')
 BANK = 8192
-OWN = [n * 16 + k for k in (4, 5) for n in range(16)]       # the palette entries for these colours
+OWN = LEFT[:80]                         # the palette entries for these colours: what the view leaves free
 BLACK, WHITE, GREY = 3, 1 * 16 + 3, 15 * 16 + 3
 LIGHT = {'monster': (1, 1, .74, .50), 'item': (1, 1, .74, .50)}     # by distance: a little more than the walls get
 
@@ -55,30 +56,49 @@ def c64_picture(name):
     return out
 
 
-def choose(hist, fixed, n):
-    """k-means: n colours that go with the fixed ones; hist = {rgb12: weight}"""
-    keys = np.array(sorted(hist))
-    w = np.array([hist[k] for k in keys]) ** .6
+def choose(pics, fixed, n):
+    """n of VERA's 4096 colours that go with the fixed ones: as little squared error as
+    possible, every monster and item counting the same. Starts with the ones that help
+    most and then replaces them one by one while that helps. That takes a while, so the
+    result is kept in gen\\art_pal.key until the pictures change."""
+    weight = {}
+    views = {}
+    for name, _, _ in pics:
+        views[name] = views.get(name, 0) + 1
+    for name, rgb, on in pics:
+        q = np.round(rgb[on] / 17).astype(int)
+        for c, k in zip(*np.unique(q[:, 0] << 8 | q[:, 1] << 4 | q[:, 2], return_counts=True)):
+            weight[int(c)] = weight.get(int(c), 0) + k / on.sum() / views[name]
+    keys = np.array(sorted(weight))
+    w = np.array([weight[k] for k in keys])
+    key = hashlib.sha256(repr((2, n, fixed, [(int(k), round(float(v), 9)) for k, v in zip(keys, w)])).encode()).hexdigest()
+    cache = os.path.join(GEN, 'art_pal.key')
+    if os.path.exists(cache):
+        old, *cols = open(cache).read().split()
+        if old == key and len(cols) == n:
+            return [tuple(int(d, 16) * 17 for d in c) for c in cols]
+    print('choosing %d colours for the pictures ...' % n)
     pts = lab(np.stack([keys >> 8, keys >> 4 & 15, keys & 15], 1) * 17)
-    fx = lab(fixed)
-    cen = np.zeros((0, 3))
-    for _ in range(n):                          # start with the worst served colours
-        d = ((pts[:, None] - np.vstack([fx, cen])[None]) ** 2).sum(2).min(1)
-        cen = np.vstack([cen, pts[(d * w).argmax()]])
-    for _ in range(40):
-        own = ((pts[:, None] - np.vstack([fx, cen])[None]) ** 2).sum(2).argmin(1) - len(fx)
-        for k in range(n):
-            s = own == k
-            if s.any():
-                cen[k] = np.average(pts[s], 0, w[s])
     grid = np.array([(r, g, b) for r in range(16) for g in range(16) for b in range(16)]) * 17
-    gl, out = lab(grid), []
-    for c in cen:                               # the nearest colours VERA has, all different
-        for k in np.argsort(((gl - c) ** 2).sum(1)):
-            if tuple(grid[k]) not in out:
-                out.append(tuple(int(v) for v in grid[k]))
-                break
-    return sorted(out, key=lambda c: lab(c)[0])
+    miss = (((pts[:, None] - lab(grid)[None]) ** 2).sum(2) * w[:, None]).astype(np.float32)
+    base = (((pts[:, None] - lab(fixed)[None]) ** 2).sum(2).min(1) * w).astype(np.float32)
+    own = []
+    for _ in range(n):
+        m = np.minimum(base, miss[:, own].min(1)) if own else base
+        own.append(int(np.minimum(m[:, None], miss).sum(0).argmin()))
+    best = np.minimum(base, miss[:, own].min(1)).sum()
+    for _ in range(3):
+        before = best
+        for i in range(n):
+            m = np.minimum(base, miss[:, own[:i] + own[i + 1:]].min(1))
+            c = np.minimum(m[:, None], miss).sum(0)
+            if c.min() < best * (1 - 1e-6):
+                own[i], best = int(c.argmin()), c.min()
+        if best == before:
+            break
+    out = sorted((tuple(int(v) for v in grid[k]) for k in own), key=lambda c: lab(c)[0])
+    open(cache, 'w').write(key + '\n' + ''.join('%x%x%x\n' % tuple(v // 17 for v in c) for c in out))
+    return out
 
 
 def boss_pictures(path):
@@ -172,15 +192,10 @@ def main():
             for v, k in zip(views, (1, 1, 1, 1, .74, .50) if boss else LIGHT[kind]):
                 pics.append((np.clip(v[..., :3] * k, 0, 255), v[..., 3] >= 128))
                 names.append((kind, name, boss))
-    hist = {}
-    for rgb, on in pics:
-        q = np.round(rgb[on] / 17).astype(int)
-        for c, n in zip(*np.unique(q[:, 0] << 8 | q[:, 1] << 4 | q[:, 2], return_counts=True)):
-            hist[int(c)] = hist.get(int(c), 0) + int(n)
     # what is there already: black, white, and the view's colours at full light
     fixed = [(BLACK, (0, 0, 0)), (WHITE, (255, 255, 255))] + [
         (entry(0, k), tuple(v * 17 for v in steps(np.array(c) * FADE[0][0] / 17))) for k, c in FIXED.items()]
-    own = choose(hist, [c for _, c in fixed], len(OWN))
+    own = choose([(n[1], rgb, on) for (rgb, on), n in zip(pics, names)], [c for _, c in fixed], len(OWN))
     open(os.path.join(GEN, 'art_pal.txt'), 'w').write(''.join('%d %d %d %d\n' % ((e,) + c) for e, c in zip(OWN, own)))
     num = np.array([e for e, _ in fixed] + OWN, np.uint8)
     val = np.array([c for _, c in fixed] + own)
@@ -253,8 +268,8 @@ def main():
     b = np.concatenate([np.concatenate(its[k:k + 4], 1) for k in range(0, len(its), 4)], 0)
     b = np.pad(b, ((0, 0), (0, a.shape[1] - b.shape[1])))
     write_png(os.path.join(GEN, 'art_preview.png'), rgb[np.concatenate([a, b], 0)].repeat(3, 0).repeat(3, 1))
-    print('pictures: %d monsters, %d items, %d banks, mean colour error %.3f'
-          % (nm, len(rows) - nm, len(data) // BANK, np.mean(err)))
+    print('pictures: %d monsters, %d items, %d banks, %d colours (room for %d), mean colour error %.3f'
+          % (nm, len(rows) - nm, len(data) // BANK, len(OWN), len(LEFT), np.mean(err)))
 
 
 if __name__ == '__main__':

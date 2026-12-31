@@ -40,21 +40,6 @@ FULL, OUT, DARKS = (1.00, .66, .36, .20, .10, .05), (.46, .18, .05, .0, .0, .0),
 FADE = [tuple(a + (b - a) * d / (DARKS - 1) for a, b in zip(FULL, OUT)) for d in range(DARKS)]
 C64 = [0x000, 0xfff, 0x733, 0x7ab, 0x739, 0x594, 0x338, 0xbc7,
        0x742, 0x440, 0xa76, 0x555, 0x777, 0xad8, 0x76b, 0xaaa]
-# Palette entries 16n+3 (and 0) belong to the text and map, 16n+4 and 5 to the
-# monsters and items (build_art.py).
-FREE = [1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-
-
-def entry(shade, colour):
-    if colour == BLACK:
-        return 0
-    v = shade * 32 + colour
-    return v // 12 * 16 + FREE[v % 12]
-
-
-ENTRY = np.array([[entry(s, c) if c < 32 else 0 for c in range(256)] for s in range(SHADES)], np.uint8)
-
-
 def steps(rgb):
     """To VERA's 16 steps a channel. The middle channel is rounded and the others
     keep their distance from it, so that dark stone does not change its hue."""
@@ -65,7 +50,8 @@ def steps(rgb):
     return out
 
 
-def palette(tint, dark):
+def view_colours(tint, dark):
+    """[shade][colour] as VERA has them, 12 bits"""
     wall, floor = np.array(TINT[tint >> 4], float), np.array(TINT[tint & 15], float) * .72
     if tint & 15 in (11, 12):                   # grey floors: earth brown, to stand apart from the walls
         floor = np.array((138, 117, 92)) * (.62 if tint & 15 == 11 else .72)
@@ -76,17 +62,62 @@ def palette(tint, dark):
         rgb[10 + k] = floor * (.14 + 1.28 * (k + .3) / 8)
     for k, c in FIXED.items():
         rgb[k] = c
+    out = []
+    for s in range(SHADES):
+        out.append([r << 8 | g << 4 | b for r, g, b in (steps(c * FADE[dark][s] / 17) for c in rgb)])
+    return out
+
+
+def level_tints():
+    text = open(os.path.join(GEN, 'levels.asm')).read()
+    return [int(v, 16) for v in re.findall(r'\$([0-9a-f]{2})', re.search(
+        r'^lv_tint\s+\.byte ([$0-9a-f,]+)', text, re.M).group(1))]
+
+
+ALERT = 255                             # the map's red dots (split_geom.py), as bright in the dark
+
+
+# Palette entries: 0 and 16n+3 belong to the text and map. The view has the first of the
+# others: far away many of its colours are the same with only 16 steps a channel, and
+# those that are so on every level, however far the torch is down, share an entry (black
+# ones the text's black). The nearest shade keeps an entry for each colour: build_glide.py
+# finds the next shade by it. All that is left is for the monsters and items (build_art.py).
+def slots():
+    looks = [view_colours(t, d) for t in sorted(set(level_tints())) for d in range(DARKS)]
+    free = [e for e in range(1, 256) if e % 16 != 3 and e != ALERT]
+    out, known = {}, {(0,) * len(looks): 3}
+    for s in range(SHADES):
+        for c in range(32):
+            k = tuple(v[s][c] for v in looks) if s else c
+            if k not in known:
+                known[k] = free.pop(0)
+            out[s, c] = known[k]
+    return out, free
+
+
+SLOT, LEFT = slots()
+
+
+def entry(shade, colour):
+    return 0 if colour == BLACK else SLOT[shade, colour]
+
+
+ENTRY = np.array([[entry(s, c) if c < 32 else 0 for c in range(256)] for s in range(SHADES)], np.uint8)
+
+
+def palette(tint, dark):
     pal = [0] * 256
+    pal[ALERT] = 0xf22
     for n in range(16):
         pal[n * 16 + 3] = C64[n]
     for line in open(os.path.join(GEN, 'art_pal.txt')):     # the monsters and items (build_art.py)
         e, *c = map(int, line.split())
         r, g, b = steps(np.array(c) * FADE[dark][0] / 17)
         pal[e] = r << 8 | g << 4 | b
-    for s in range(SHADES):
-        for c in range(32):
-            r, g, b = steps(rgb[c] * FADE[dark][s] / 17)
-            pal[entry(s, c)] = r << 8 | g << 4 | b
+    for s, row in enumerate(view_colours(tint, dark)):
+        for c, v in enumerate(row):
+            assert SLOT[s, c] != 3 or v == 0
+            pal[SLOT[s, c]] = v
     return b''.join(struct.pack('<H', v) for v in pal)
 
 
@@ -158,7 +189,7 @@ def flat_pictures(flat):
 WIDE = [int(1.5 * (d + .5) + .5) for d in range(DEPTH)]
 OFFS = [sum(2 * w + 1 for w in WIDE[:d]) for d in range(DEPTH)]
 GEND = sum(2 * w + 1 for w in WIDE)
-MIPS = list(range(5, 22))                       # half heights drawn from 32 pixel textures
+MIPS = list(range(5, 35))                       # half heights drawn from 32 pixel textures (over 21: glide.asm)
 FULL = list(range(21, 97))                      # ... and from 64 pixel ones
 HALF = [0] + MIPS + FULL
 NMIP = len(MIPS)
@@ -259,19 +290,23 @@ def main():
         data.extend(p.T.tobytes())
     bank('SC_BANK')
     sc = [(0, 0)]
-    for code in scalers()[1:]:
-        if len(data) % BANK + len(code) > BANK:
-            data.extend(b'\0' * (-len(data) % BANK))
-        sc.append((FIRST + len(data) // BANK, 0xa000 + len(data) % BANK))
-        data.extend(code)
-    text = open(os.path.join(GEN, 'levels.asm')).read()
-    tints = [int(v, 16) for v in re.findall(r'\$([0-9a-f]{2})', re.search(
-        r'^lv_tint\s+\.byte ([$0-9a-f,]+)', text, re.M).group(1))]
+    sc += [None] * (len(HALF) - 1)
+
+    def routines(which):
+        for q, code in enumerate(scalers()):
+            if q and (MIPS.index(21) + 1 < q <= NMIP) == which:
+                if len(data) % BANK + len(code) > BANK:
+                    data.extend(b'\0' * (-len(data) % BANK))
+                sc[q] = FIRST + len(data) // BANK, 0xa000 + len(data) % BANK
+                data.extend(code)
+    routines(False)
+    tints = level_tints()
     bank('PAL_BANK')                            # 512 bytes each: colours * 8 + darkness
     looks = sorted(set(tints))                  # (levels of the same colours share them)
     for t in looks:
         for dark in range(DARKS):
             data.extend(palette(t, dark))
+    routines(True)                              # the glide's, where there is room
     data.extend(b'\0' * (-len(data) % BANK))
     open(os.path.join(GEN, 'cast.bin'), 'wb').write(data)
 

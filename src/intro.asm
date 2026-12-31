@@ -103,7 +103,17 @@ _quiet  lda frame
         cmp #$20
         bne -
         jsr music_stop
+        lda #DATA2_BANK         ; behind the picture came the floor for the
+        sta RAM_BANK            ; pictures on the way (glide.asm)
+        jsr gl_vram1
+        lda #MAIN_BANK
+        sta RAM_BANK
         jsr video_init
+        lda #DATA2_BANK
+        sta RAM_BANK
+        jsr gl_vram2
+        lda #MAIN_BANK
+        sta RAM_BANK
         stz intro_on
         rts
 _end    jmp music_stop

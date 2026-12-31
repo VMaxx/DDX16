@@ -52,6 +52,21 @@ DC_HSCALE = $9f2a
 DC_VSCALE = $9f2b
 DC_BORDER = $9f2c
 FX_CTRL   = $9f29               ; DCSEL=2
+FX_TILEBASE = $9f2a
+FX_MAPBASE = $9f2b
+FX_MULT   = $9f2c
+FX_XINC_L = $9f29               ; DCSEL=3
+FX_XINC_H = $9f2a
+FX_YINC_L = $9f2b
+FX_YINC_H = $9f2c
+FX_XPOS_L = $9f29               ; DCSEL=4
+FX_XPOS_H = $9f2a
+FX_YPOS_L = $9f2b
+FX_YPOS_H = $9f2c
+FX_XPOS_S = $9f29               ; DCSEL=5
+FX_YPOS_S = $9f2a
+FX_CACHE  = $9f29               ; DCSEL=6: 4 bytes
+VERA_D1   = $9f24
 DC_HSTART = $9f29               ; DCSEL=1
 DC_HSTOP  = $9f2a
 DC_VSTART = $9f2b
@@ -73,14 +88,18 @@ V_TILES = $00000                ; 8bpp tiles: 0-383 view A, 384-767 view B,
 V_VIEWSET = $6000               ;   (B is this much further on)
 VT_MM   = 768                   ;   768-783 auto-map
 VT_BLANK = 784
-V_MAPA  = $0d000                ; layer 0 maps, 64x32
-V_MAPB  = $0e000
+V_FMAP  = $0c800                ; glide.asm: the floor as a map of 8x8 squares of 4x4 tiles,
+V_FTILE1 = $0cc00               ;   its tiles in the second shade (and the ceiling's map)
+V_MAPA  = $0e000                ; layer 0 maps, 64x32
+V_MAPB  = $0f000
 V_TEXT  = $1a000                ; layer 1 map, 64x32
 V_FONT  = $1b000                ; 1bpp
 V_SPR   = $10000                ; the monsters and items in view (things.asm)
 V_SPRSET = $5000                ;   and set B this much further on
 V_BOSS  = $1b800                ; the rest of a boss up close (boss.asm): 5K
 V_BOSSSET = $1400               ;   and set B this much further on
+V_FTILE0 = $1e400               ; the floor's tiles in the nearest shade
+V_MUL   = $1f800                ; products of VERA's multiplier, 384 bytes
 V_PSG   = $1f9c0
 V_PAL   = $1fa00
 V_SPRATTR = $1fc00

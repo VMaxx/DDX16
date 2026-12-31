@@ -5,10 +5,17 @@
 render
         lda #0
         sta redraw
+        jsr gl_step             ; on the way there? (glide.asm)
+        lda gl_new              ; (for all pictures of a move the same)
+        bne +
         jsr build_view
         jsr mark_explored
-        jsr cast_view
-        lda mmforce
++       lda gl_p
+        beq +
+        jsr gl_view
+        bra ++
++       jsr cast_view
++       lda mmforce
         bne +
         lda p_x
         cmp mm_lx
@@ -23,6 +30,12 @@ render
         cmp mm_ll
         beq ++
 +       jsr draw_minimap
++       lda gl_p
+        beq +
+        jsr gl_things           ; monsters and items on the way
+        lda #1                  ; and the next picture is due
+        sta redraw
+        jmp gfx_commit
 +       jsr draw_things         ; monsters and items (things.asm)
         jmp gfx_commit          ; hand it all to VERA (x16.asm)
 
@@ -230,8 +243,8 @@ _r
         sta vx
         lda #0
         sta tmp5                ; screen column
-_c      lda #0                  ; unknown
-        sta curcolor
+_c      stz curcolor
+        lda #VT_BLANK - VT_MM   ; unknown
         ldx vy
         cpx #32
         bcs _have
@@ -246,7 +259,7 @@ _c      lda #0                  ; unknown
         sta curcolor
         lda mm_type_tile,x
         jmp _have
-_have0  lda #0
+_have0  lda #VT_BLANK - VT_MM
 _have   ldx tmp5
         cpx #8
         bne +
@@ -273,4 +286,99 @@ _have   ldx tmp5
         cmp #16
         beq +
         jmp _r
++       ldx #3                  ; monsters attacking from next to the party: a red dot
+-       lda ma_bit,x
+        and ma_mask
+        beq +
+        ldy _side,x
+        lda #0                  ; (tile 0 has its own colour)
+        sta MMTILE,y
+        sta MMCOL,y
++       dex
+        bpl -
+        rts
+_side   .byte 7 * 16 + 8, 8 * 16 + 9, 9 * 16 + 8, 8 * 16 + 7    ; north, east, south, west
+
+; Those dots. ma_t = how long each of the four has left: an attack sets it to a bit more
+; than the time to that monster's next one. In C:
+;   for (new = 0, d = 3; d >= 0; d--)
+;       if (ma_t[d]) { ma_t[d]--; if (monster next to the party on side d) new |= bit[d]; }
+;   if (new != ma_mask) { ma_mask = new; draw the map again; }
+ma_t    .fill 4, 0              ; north, east, south, west
+ma_mask .byte 0                 ; the dots to draw, a bit each
+ma_new  .byte 0
+ma_x    .byte 0                 ; where the party was
+ma_y    .byte 0
+ma_bit  .byte 1, 2, 4, 8
+
+mark_attackers                  ; every tick
+        lda p_x                 ; the party has moved: out of their reach
+        cmp ma_x
+        bne +
+        lda p_y
+        cmp ma_y
+        beq ++
++       jsr ma_clear
++       stz ma_new
+        ldx #3
+-       lda ma_t,x
+        beq +
+        dec ma_t,x
+        lda p_x
+        clc
+        adc dir_dx,x
+        sta tx
+        lda p_y
+        clc
+        adc dir_dy,x
+        sta ty
+        phx
+        jsr mon_at
+        plx
+        bcc +                   ; dead or gone
+        lda ma_bit,x
+        tsb ma_new
++       dex
+        bpl -
+        lda ma_new
+        cmp ma_mask
+        beq +
+        sta ma_mask
+        lda #1
+        sta mmforce
+        sta redraw
 +       rts
+
+ma_clear
+        ldx #3
+-       stz ma_t,x
+        dex
+        bpl -
+        lda p_x
+        sta ma_x
+        lda p_y
+        sta ma_y
+        rts
+
+; monster curmon attacks: mark the side it is on
+mark_attack
+        ldx curmon
+        ldy #3
+-       lda p_x
+        clc
+        adc dir_dx,y
+        cmp m_x,x
+        bne +
+        lda p_y
+        clc
+        adc dir_dy,y
+        cmp m_y,x
+        beq _is
++       dey
+        bpl -
+        rts
+_is     lda m_timer,x           ; until it attacks again
+        clc
+        adc #10
+        sta ma_t,y
+        rts

@@ -4,6 +4,7 @@
 #   words: a single character, SPACE RETURN DEL F1 F3 F5 F7, snap (screenshot),
 #   pad:B (Y SELECT START UP DOWN LEFT RIGHT A X L R): the controller, hold:B for 60/50 s,
 #   wait:n (n/50 s, at most 250). The emulator switches itself off at the end.
+#   glide:n (1-9): steps and turns stop at their picture n, glide:0: no more.
 #   -Ram 512: as a standard X16, without the recorded sounds.
 #   -Build: another folder with a test build in it.
 # Each run works in its own folder (-Out), so several can run at once.
@@ -16,6 +17,7 @@ $names = @{ SPACE = 0x20; RETURN = 0x0d; DEL = 0x14; F1 = 0x85; F3 = 0x86; F5 = 
 $pad = 'B', 'Y', 'SELECT', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'X', 'L', 'R'
 [byte[]]$b = foreach ($w in ($Keys -split '\s+' | Where-Object { $_ })) {
     if ($w -match '^wait:(\d+)$') { [int]$Matches[1]; 0; continue }
+    if ($w -match '^glide:(\d+)$') { $Wait; 0xc0 + [int]$Matches[1]; continue }
     if ($w -match '^(pad|hold):(\w+)$') {
         $n = [array]::IndexOf($pad, $Matches[2].ToUpper()); if ($n -lt 0) { throw "no button $w" }
         $Wait; $n + $(if ($Matches[1] -eq 'pad') { 0xe0 } else { 0xf0 }); continue

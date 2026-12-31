@@ -38,6 +38,7 @@ Invoke-Tool 'build_splash.py'
 Invoke-Tool 'split_geom.py'
 Invoke-Tool 'build_art.py'
 Invoke-Tool 'build_cast.py'
+Invoke-Tool 'build_glide.py'
 Invoke-Tool 'pack_data.py' 'dir'
 
 $def = if ($Test) { 1 } else { 0 }
